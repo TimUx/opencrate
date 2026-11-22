@@ -51,15 +51,20 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ⬜ Detect the stick's volume serial automatically for `VOLUMEID` (currently `--volume-id`)
 - ⬜ Rekordbox import check with rekordbox 6/7
 
-## Phase 5 – Analysis ⬜
+## Phase 5 – Analysis ✅
 
-- ⬜ Decoding (symphonia), mono mix, resampling to 22.05 kHz
-- ⬜ Waveform overview + detail with 3 bands
-- ⬜ BPM (spectral flux + autocorrelation), beatgrid phase
-- ⬜ Key (chromagram + Krumhansl/Temperley profiles)
-- ⬜ GPU path (wgpu compute: batched STFT, chroma, band filters) + CPU path (rustfft + rayon); benchmark both
-- ⬜ Tests with synthetic signals (click tracks, chords); reference list of real tracks
-- ⬜ CLI `opencrate analyze <file>`
+- ✅ Decoding (symphonia 0.6: MP3, FLAC, AAC/ALAC, Vorbis, WAV, AIFF), mono mix, streaming polyphase resampler to 22.05 kHz; MP4 encoder priming trimmed via the edit list
+- ✅ Waveform: detail (150 points/s) + overview (1000 points), peak + bass/mid/high, format v1
+- ✅ BPM: log-band spectral flux, autocorrelation with tempo prior, octave decision, phase-histogram refinement to 0.01 BPM, integer snapping; configurable range (default 85–175)
+- ✅ Beatgrid: phase (calibrated, ~1 ms on test signals), downbeat from bass energy
+- ✅ Key: tuning-corrected chromagram (55–2000 Hz), Temperley (default) or Krumhansl-Kessler profiles
+- ✅ Library analysis: parallel (rayon), cancellable, progress, BPM lock respected, existing values kept unless `--overwrite`
+- ✅ CPU backend (rustfft + rayon) and GPU backend (wgpu compute FFT, parity-tested against the CPU); benchmark: CPU is faster at these sizes and is the default
+- ✅ Tests: drum loops at 87–174 BPM, all 24 keys from chord progressions, detuned audio, 3-band separation, encoded MP3/FLAC/M4A/OGG fixtures
+- ✅ CLI `opencrate analyze <files> [--bench] | --library-tracks [--all] [--overwrite]`
+- ⬜ Reference list of real tracks (BPM error < 0.5, key hit rate) – needs your music
+- ⬜ GPU: shared-memory FFT and flux on the GPU (to make it worthwhile), batching several tracks
+- ⬜ Variable tempo (multiple grid markers) for live recordings
 
 ## Phase 6 – User interface ⬜
 

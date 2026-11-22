@@ -32,6 +32,8 @@ opencrate export traktor --out /media/me/STICK --target-os windows --volume E: -
     --playlist "Warm Up" --playlist "Friday Set" --playlist "Gigs/Peak Time"
 opencrate export rekordbox --out ./export --target-os macos --map /home/me/Music=/Users/me/Music
 opencrate export m3u --out /media/me/STICK --copy-files --layout playlist
+opencrate analyze track.mp3                  # print BPM, grid, key (library unchanged)
+opencrate analyze --library-tracks           # analyse new library tracks (BPM lock respected)
 ```
 
 The export writes `OpenCrate/traktor.nml` (or `rekordbox.xml`, `Playlists/*.m3u8`) plus
@@ -47,18 +49,22 @@ ui                      Svelte 5 + TypeScript + Vite frontend
 tests/fixtures          sample files for every supported format
 ```
 
-### Hardware-accelerated analysis
+### Analysis and hardware acceleration
 
-Track analysis uses two interchangeable compute paths, selected at runtime:
+`opencrate analyze` decodes with symphonia (MP3, FLAC, AAC/ALAC, Vorbis, WAV, AIFF) and finds BPM,
+beatgrid, key and a three-band waveform. Details and measurements: [docs/ANALYSIS.md](docs/ANALYSIS.md).
 
-- **GPU** via [wgpu](https://wgpu.rs) compute shaders – Vulkan (Linux/Windows), Metal (macOS),
-  DX12 (Windows). Vendor-neutral: NVIDIA, AMD, Intel and Apple GPUs, no CUDA install required.
-  Used for the FFT-heavy stages (STFT for onset detection, chromagram, band-split waveform) on
-  batches of tracks.
-- **CPU** via `rustfft` (SIMD: AVX/SSE/NEON) parallelised over tracks with `rayon`.
+The spectra (STFT) run on one of two interchangeable backends:
 
-Decoding always runs on the CPU in parallel. `opencrate gpu-info` lists the detected devices and
-runs a small GPU self test.
+- **CPU** via `rustfft` (SIMD: AVX/SSE/NEON) and `rayon`. This is the default, because it is the
+  faster one at these FFT sizes.
+- **GPU** via [wgpu](https://wgpu.rs) compute shaders: Vulkan (Linux/Windows), Metal (macOS), DX12
+  (Windows). Vendor-neutral, no CUDA needed. Select it with `--backend gpu`; it gives the same
+  results within 1e-4.
+
+Tracks are analysed in parallel on all cores; decoding is the most expensive stage.
+`opencrate gpu-info` lists the detected devices and runs a GPU self test, and
+`opencrate analyze --bench <file>` compares both backends.
 
 ## Development
 

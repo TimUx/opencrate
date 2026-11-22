@@ -48,7 +48,7 @@ pub mod gpu {
 
     use super::DeviceInfo;
 
-    fn instance() -> wgpu::Instance {
+    pub(crate) fn instance() -> wgpu::Instance {
         wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::PRIMARY,
             // No validation layers by default (WGPU_VALIDATION=1 etc. still work via env).

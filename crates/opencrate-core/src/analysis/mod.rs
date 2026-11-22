@@ -37,7 +37,10 @@ pub const ANALYSIS_RATE: u32 = 22_050;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BackendChoice {
-    /// GPU if one is available and the `gpu` feature is built, otherwise CPU.
+    /// The backend measured fastest for the STFT sizes used here. Currently the CPU: on an
+    /// RTX 2060 vs. 6 CPU threads the spectra of a 6-minute track take 181 ms on the GPU and
+    /// 55 ms on the CPU (transfer-bound; decoding dominates with ~640 ms anyway).
+    /// See `docs/ANALYSIS.md`.
     #[default]
     Auto,
     Cpu,
@@ -54,14 +57,7 @@ pub fn backend(choice: BackendChoice) -> Result<Box<dyn SpectrumBackend>> {
         BackendChoice::Gpu => Err(crate::Error::Invalid(
             "built without the `gpu` feature".into(),
         )),
-        BackendChoice::Auto => {
-            #[cfg(feature = "gpu")]
-            match gpu::GpuBackend::new() {
-                Ok(b) => return Ok(Box::new(b)),
-                Err(e) => tracing::info!("GPU unavailable, using CPU: {e}"),
-            }
-            Ok(Box::new(CpuBackend))
-        }
+        BackendChoice::Auto => Ok(Box::new(CpuBackend)),
     }
 }
 
