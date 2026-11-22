@@ -5,6 +5,9 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
+use opencrate_core::analysis::{
+    self, AnalysisOptions, BackendChoice, KeyProfile, SpectrumBackend, StoreOptions,
+};
 use opencrate_core::export::{self, CopyLayout, ExportOptions, PathMap};
 use opencrate_core::import::{self, ImportOptions, ImportedLibrary, Warning};
 use opencrate_core::key::{Key, KeyNotation};
@@ -98,8 +101,34 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Analyse audio files (BPM, beatgrid, key, waveform)
-    Analyze { files: Vec<PathBuf> },
+    /// Analyse audio files or library tracks (BPM, beatgrid, key, waveform)
+    Analyze {
+        /// Audio files to analyse (results are printed, the library is not changed)
+        files: Vec<PathBuf>,
+        /// Analyse the library's tracks instead (default: those never analysed)
+        #[arg(long, conflicts_with = "files")]
+        library_tracks: bool,
+        /// With --library-tracks: analyse all tracks, not only new ones
+        #[arg(long)]
+        all: bool,
+        /// Replace existing BPM/beatgrid and key (locked BPMs are never changed)
+        #[arg(long)]
+        overwrite: bool,
+        /// Tempo range, e.g. `85-175` (results are halved/doubled into it)
+        #[arg(long, default_value = "85-175")]
+        bpm_range: String,
+        /// Compute backend for the spectra
+        #[arg(long, value_enum, default_value = "auto")]
+        backend: Backend,
+        /// Key profile
+        #[arg(long, value_enum, default_value = "temperley")]
+        key_profile: Profile,
+        /// Time each stage on CPU and GPU (files only)
+        #[arg(long)]
+        bench: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Convert a key between notations, e.g. `opencrate key 8A --to classic`
     Key {
         key: String,
@@ -176,6 +205,29 @@ impl From<Layout> for CopyLayout {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
+enum Backend {
+    Auto,
+    Cpu,
+    Gpu,
+}
+
+impl From<Backend> for BackendChoice {
+    fn from(b: Backend) -> Self {
+        match b {
+            Backend::Auto => BackendChoice::Auto,
+            Backend::Cpu => BackendChoice::Cpu,
+            Backend::Gpu => BackendChoice::Gpu,
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Profile {
+    Temperley,
+    KrumhanslKessler,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
 enum Notation {
     Classic,
     Camelot,
@@ -196,7 +248,7 @@ fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "warn,wgpu_hal=error,wgpu_core=error,opencrate=info".into()),
+                .unwrap_or_else(|_| "warn,wgpu_hal=error,wgpu_core=error,symphonia_core=error,symphonia=error,opencrate=info".into()),
         )
         .with_writer(std::io::stderr)
         .init();
@@ -271,7 +323,38 @@ fn main() -> Result<()> {
             }
             export_cmd(&lib, &opts, dry_run, json)?
         }
-        Command::Analyze { .. } => bail!("analysis is not implemented yet (roadmap phase 5)"),
+        Command::Analyze {
+            files,
+            library_tracks,
+            all,
+            overwrite,
+            bpm_range,
+            backend,
+            key_profile,
+            bench,
+            json,
+        } => {
+            let (bpm_min, bpm_max) = parse_range(&bpm_range)?;
+            let opts = AnalysisOptions {
+                bpm_min,
+                bpm_max,
+                key_profile: match key_profile {
+                    Profile::Temperley => KeyProfile::Temperley,
+                    Profile::KrumhanslKessler => KeyProfile::KrumhanslKessler,
+                },
+                ..Default::default()
+            };
+            if library_tracks {
+                let lib = Library::open(library_path(cli.library)?)?;
+                analyze_library(&lib, &opts, backend.into(), all, overwrite, json)?;
+            } else if files.is_empty() {
+                bail!("pass audio files, or --library-tracks");
+            } else if bench {
+                bench_files(&files, &opts)?;
+            } else {
+                analyze_files(&files, &opts, backend.into(), json)?;
+            }
+        }
     }
     Ok(())
 }
@@ -372,6 +455,164 @@ fn import(
             r.tracks_added, r.tracks_updated, r.nodes_created, r.nodes_updated
         ),
         None => println!("Dry run – nothing was changed."),
+    }
+    Ok(())
+}
+
+fn parse_range(s: &str) -> Result<(f64, f64)> {
+    let Some((a, b)) = s.split_once('-') else {
+        bail!("--bpm-range expects MIN-MAX, e.g. 85-175");
+    };
+    let (a, b): (f64, f64) = (a.trim().parse()?, b.trim().parse()?);
+    if !(30.0..=300.0).contains(&a) || b < a * 1.9 || b > 300.0 {
+        bail!("--bpm-range must span about an octave within 30-300 BPM (e.g. 85-175)");
+    }
+    Ok((a, b))
+}
+
+fn analyze_files(
+    files: &[PathBuf],
+    opts: &AnalysisOptions,
+    choice: BackendChoice,
+    json: bool,
+) -> Result<()> {
+    let backend = analysis::backend(choice)?;
+    let mut results = Vec::new();
+    for f in files {
+        let r = analysis::analyze_file(f, opts, backend.as_ref());
+        if json {
+            results.push(match r {
+                Ok(a) => serde_json::json!({ "file": f, "analysis": a }),
+                Err(e) => serde_json::json!({ "file": f, "error": e.to_string() }),
+            });
+            continue;
+        }
+        println!("{}", f.display());
+        match r {
+            Ok(a) => {
+                println!(
+                    "  Length:  {:.2} s ({} Hz, {} ch)",
+                    a.duration_sec, a.source_rate, a.channels
+                );
+                match a.rhythm {
+                    Some(r) => println!(
+                        "  BPM:     {:.2}  first beat {:.3} s (beat {} of the bar), confidence {:.1}",
+                        r.bpm, r.first_beat_sec, r.beat_in_bar, r.confidence
+                    ),
+                    None => println!("  BPM:     no steady beat found"),
+                }
+                match a.key {
+                    Some(k) => println!(
+                        "  Key:     {} / {} / {}  (margin {:.3}, tuning {:+.0} cents)",
+                        k.key.format(KeyNotation::Classic),
+                        k.key.format(KeyNotation::Camelot),
+                        k.key.format(KeyNotation::OpenKey),
+                        k.margin,
+                        k.tuning_cents
+                    ),
+                    None => println!("  Key:     –"),
+                }
+                let t = a.timings;
+                println!(
+                    "  Time:    decode {:.0} ms, spectra {:.0} ms, tempo {:.0} ms, key {:.0} ms, waveform {:.0} ms",
+                    t.decode_ms, t.spectrum_ms, t.rhythm_ms, t.key_ms, t.waveform_ms
+                );
+            }
+            Err(e) => println!("  Error:   {e}"),
+        }
+    }
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "backend": backend.name(),
+                "results": results,
+            }))?
+        );
+    } else {
+        eprintln!("(spectra computed on {})", backend.name());
+    }
+    Ok(())
+}
+
+fn bench_files(files: &[PathBuf], opts: &AnalysisOptions) -> Result<()> {
+    let mut backends: Vec<Box<dyn SpectrumBackend>> = vec![analysis::backend(BackendChoice::Cpu)?];
+    match analysis::backend(BackendChoice::Gpu) {
+        Ok(b) => backends.push(b),
+        Err(e) => println!("GPU backend unavailable: {e}"),
+    }
+    for f in files {
+        let decoded = analysis::decode::decode_mono(f, analysis::ANALYSIS_RATE)?;
+        println!("{} ({:.1} s)", f.display(), decoded.duration_sec());
+        for b in &backends {
+            // Warm-up run (pipeline/plan creation), then the best of three.
+            analysis::analyze_samples(&decoded.samples, opts, b.as_ref())?;
+            let mut best = f64::MAX;
+            let mut last = None;
+            for _ in 0..3 {
+                let a = analysis::analyze_samples(&decoded.samples, opts, b.as_ref())?;
+                best = best.min(a.timings.spectrum_ms);
+                last = Some(a);
+            }
+            let a = last.expect("ran");
+            println!(
+                "  {:<40} spectra {:>7.1} ms   BPM {:?}  key {:?}",
+                b.name(),
+                best,
+                a.rhythm.map(|r| r.bpm),
+                a.key.map(|k| k.key.format(KeyNotation::Classic))
+            );
+        }
+    }
+    Ok(())
+}
+
+fn analyze_library(
+    lib: &Library,
+    opts: &AnalysisOptions,
+    choice: BackendChoice,
+    all: bool,
+    overwrite: bool,
+    json: bool,
+) -> Result<()> {
+    let ids: Vec<_> = lib
+        .tracks()?
+        .into_iter()
+        .filter(|t| all || t.analyzed_at.is_none())
+        .map(|t| t.id)
+        .collect();
+    let backend = analysis::backend(choice)?;
+    if !json {
+        eprintln!("Analysing {} tracks on {} …", ids.len(), backend.name());
+    }
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let report = analysis::analyze_tracks(
+        lib,
+        &ids,
+        opts,
+        &StoreOptions { overwrite },
+        backend.as_ref(),
+        &cancel,
+        &mut |p| {
+            if !json {
+                match &p.error {
+                    None => eprintln!("[{}/{}] {}", p.done, p.total, p.path.display()),
+                    Some(e) => eprintln!("[{}/{}] {} – {e}", p.done, p.total, p.path.display()),
+                }
+            }
+        },
+    )?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        println!(
+            "Analysed:  {} tracks ({} BPM/grids set, {} keys set, {} locked BPMs kept, {} failed)",
+            report.analyzed,
+            report.bpm_set,
+            report.key_set,
+            report.skipped_locked,
+            report.failed.len()
+        );
     }
     Ok(())
 }

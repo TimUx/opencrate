@@ -27,6 +27,9 @@ dirs = "6"
 tempfile = "3"
 percent-encoding = "2"
 quick-xml = "0.38"
+symphonia = { version = "0.6", features = ["all"] }
+rustfft = "6"
+rayon = "1"
 wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
 
 [workspace.lints.rust]
