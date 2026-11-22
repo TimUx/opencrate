@@ -17,15 +17,15 @@ gpu = ["dep:wgpu", "dep:pollster"]
 
 [dependencies]
 dirs.workspace = true
+percent-encoding.workspace = true
+quick-xml.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 wgpu = { workspace = true, optional = true }
 pollster = { workspace = true, optional = true }
-
-[dev-dependencies]
-tempfile.workspace = true
 
 [lints]
 workspace = true

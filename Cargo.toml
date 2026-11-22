@@ -25,6 +25,8 @@ pollster = "0.4"
 rusqlite = { version = "0.37", features = ["bundled"] }
 dirs = "6"
 tempfile = "3"
+percent-encoding = "2"
+quick-xml = "0.38"
 wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
 
 [workspace.lints.rust]

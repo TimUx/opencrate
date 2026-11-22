@@ -5,9 +5,11 @@
 //! importers/exporters for other DJ applications and the audio analysis. The Tauri app and the
 //! CLI are thin layers on top of this crate.
 
+pub mod beatgrid;
 pub mod compute;
 pub mod db;
 pub mod error;
+pub mod import;
 pub mod key;
 pub mod model;
 
