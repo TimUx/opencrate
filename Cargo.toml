@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[workspace]
+resolver = "2"
+members = ["crates/opencrate-core", "crates/opencrate-cli", "src-tauri"]
+default-members = ["crates/opencrate-core", "crates/opencrate-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/TimUx/opencrate"
+authors = ["OpenCrate contributors"]
+
+[workspace.dependencies]
+opencrate-core = { path = "crates/opencrate-core", default-features = false }
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+pollster = "0.4"
+wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.dev.package."*"]
+# Dependencies (decoders, FFT) optimized even in debug builds, so analysis stays usable while developing.
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

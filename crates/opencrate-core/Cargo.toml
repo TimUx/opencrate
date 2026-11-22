@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "opencrate-core"
+description = "OpenCrate core: data model, library database, importers, exporters and track analysis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = ["gpu"]
+# GPU-accelerated analysis via wgpu (Vulkan / Metal / DX12). Falls back to the CPU path at runtime
+# when no adapter is available.
+gpu = ["dep:wgpu", "dep:pollster"]
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+wgpu = { workspace = true, optional = true }
+pollster = { workspace = true, optional = true }
+
+[lints]
+workspace = true

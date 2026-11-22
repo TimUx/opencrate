@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "opencrate-cli"
+description = "OpenCrate command line: import, export and analyse DJ libraries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "opencrate"
+path = "src/main.rs"
+
+[features]
+default = ["gpu"]
+gpu = ["opencrate-core/gpu"]
+
+[dependencies]
+opencrate-core = { workspace = true, default-features = false }
+anyhow.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

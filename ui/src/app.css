@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+:root {
+  color-scheme: dark;
+  --bg: #0e1013;
+  --bg-elev: #15181d;
+  --bg-elev-2: #1c2027;
+  --border: #262b33;
+  --text: #e6e8eb;
+  --text-dim: #8b929c;
+  --accent: #ff7a1a;
+  --accent-dim: #ff7a1a33;
+  --radius: 8px;
+  --font: 'Inter', 'Noto Sans', system-ui, sans-serif;
+  font-family: var(--font);
+  font-size: 14px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

@@ -1,0 +1,22 @@
+{
+  "nav.library": "Bibliothek",
+  "nav.playlists": "Playlists & Crates",
+  "nav.import": "Import",
+  "nav.export": "Export",
+  "nav.analyze": "Analyse",
+  "nav.settings": "Einstellungen",
+  "library.empty.title": "Noch keine Tracks",
+  "library.empty.text": "Importiere deine Bibliothek aus Mixxx, Traktor, Rekordbox oder einer M3U-Playlist.",
+  "library.search": "Suchen …",
+  "col.title": "Titel",
+  "col.artist": "Artist",
+  "col.bpm": "BPM",
+  "col.key": "Tonart",
+  "col.duration": "Länge",
+  "col.rating": "Bewertung",
+  "panel.noTrack": "Kein Track ausgewählt",
+  "status.compute": "Analyse-Hardware",
+  "status.browser": "Browser-Vorschau (ohne Tauri-Backend)",
+  "settings.language": "Sprache",
+  "settings.keyNotation": "Tonart-Notation"
+}

@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! OpenCrate core library.
+//!
+//! Contains everything that does not depend on the GUI: the data model, the library database,
+//! importers/exporters for other DJ applications and the audio analysis. The Tauri app and the
+//! CLI are thin layers on top of this crate.
+
+pub mod compute;
+pub mod error;
+pub mod key;
+
+pub use error::{Error, Result};
+
+/// Crate version, shown in the UI and written into exported files.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
