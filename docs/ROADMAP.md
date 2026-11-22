@@ -15,11 +15,13 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ✅ Key model (24 keys; classic / Camelot / Open Key; harmonic matches) with tests
 - ✅ CI workflow (Rust, licenses, UI)
 
-## Phase 2 – Core ⬜
+## Phase 2 – Core ✅
 
-- ⬜ Data model (tracks, cues, nodes, node_tracks) – **schema to be confirmed**
-- ⬜ Library DB (rusqlite bundled) with migrations
-- ⬜ Unit tests
+- ✅ Data model ([model.rs](../crates/opencrate-core/src/model.rs)): tracks, cues (hot cue / memory / loop / load / fade in/out, 8 slots), beat markers (constant and variable tempo), waveforms, track sources, folders/playlists/crates
+- ✅ Library DB (SQLite via rusqlite, bundled) with append-only SQL migrations and `PRAGMA user_version` ([schema](../crates/opencrate-core/src/db/migrations/0001_initial.sql)); refuses libraries from newer versions
+- ✅ API: track CRUD + word search, cue editing with slot uniqueness, beatgrid/waveform storage, source mapping for re-imports, tree operations (create, rename, move with cycle check, delete), playlist/crate track lists, statistics, nested transactions (savepoints)
+- ✅ 25 unit tests (round trips, validation, cascades, atomicity)
+- ✅ CLI `opencrate info` (`--library` / `OPENCRATE_LIBRARY`)
 
 ## Phase 3 – Importers ⬜
 

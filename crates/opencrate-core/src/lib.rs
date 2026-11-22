@@ -6,9 +6,12 @@
 //! CLI are thin layers on top of this crate.
 
 pub mod compute;
+pub mod db;
 pub mod error;
 pub mod key;
+pub mod model;
 
+pub use db::Library;
 pub use error::{Error, Result};
 
 /// Crate version, shown in the UI and written into exported files.

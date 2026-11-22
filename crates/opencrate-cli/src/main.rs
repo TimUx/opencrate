@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
-use opencrate_core::compute;
 use opencrate_core::key::{Key, KeyNotation};
+use opencrate_core::{Library, compute};
 
 #[derive(Parser)]
 #[command(
@@ -15,12 +15,21 @@ use opencrate_core::key::{Key, KeyNotation};
     about = "Free DJ library manager – import, export, analyse"
 )]
 struct Cli {
+    /// Library database (default: `<data dir>/OpenCrate/library.sqlite`)
+    #[arg(long, global = true, env = "OPENCRATE_LIBRARY")]
+    library: Option<PathBuf>,
+
     #[command(subcommand)]
     command: Command,
 }
 
 #[derive(Subcommand)]
 enum Command {
+    /// Show library location and statistics
+    Info {
+        #[arg(long)]
+        json: bool,
+    },
     /// Import a library from another DJ application
     Import {
         format: ImportFormat,
@@ -104,6 +113,7 @@ fn main() -> Result<()> {
 
     let cli = Cli::parse();
     match cli.command {
+        Command::Info { json } => info(cli.library, json)?,
         Command::Key { key, to } => {
             let key: Key = key.parse()?;
             println!("{}", key.format(to.into()));
@@ -113,6 +123,42 @@ fn main() -> Result<()> {
         Command::Export { .. } => bail!("export is not implemented yet (roadmap phase 4)"),
         Command::Analyze { .. } => bail!("analysis is not implemented yet (roadmap phase 5)"),
     }
+    Ok(())
+}
+
+fn library_path(explicit: Option<PathBuf>) -> Result<PathBuf> {
+    match explicit.or_else(Library::default_path) {
+        Some(p) => Ok(p),
+        None => bail!("no data directory found – pass --library <file>"),
+    }
+}
+
+fn info(library: Option<PathBuf>, json: bool) -> Result<()> {
+    let path = library_path(library)?;
+    let lib = Library::open(&path)?;
+    let stats = lib.stats()?;
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "library": path,
+                "schema_version": lib.schema_version()?,
+                "stats": stats,
+            }))?
+        );
+        return Ok(());
+    }
+    println!("Library:   {}", path.display());
+    println!("Schema:    v{}", lib.schema_version()?);
+    println!(
+        "Tracks:    {} ({} analysed, {} missing)",
+        stats.tracks, stats.analyzed, stats.missing
+    );
+    println!("Cues:      {} ({} on pads)", stats.cues, stats.hot_cues);
+    println!(
+        "Nodes:     {} playlists, {} crates, {} folders",
+        stats.playlists, stats.crates, stats.folders
+    );
     Ok(())
 }
 

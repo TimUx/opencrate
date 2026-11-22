@@ -22,6 +22,9 @@ clap = { version = "4", features = ["derive"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 pollster = "0.4"
+rusqlite = { version = "0.37", features = ["bundled"] }
+dirs = "6"
+tempfile = "3"
 wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
 
 [workspace.lints.rust]
