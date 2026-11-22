@@ -77,6 +77,31 @@ fixtures (`collection.nml` VERSION 19, `collection_v4.nml` VERSION 20 / "Traktor
 - The fixture [`collection_v20.nml`](../tests/fixtures/traktor/collection_v20.nml) is hand-written in
   Traktor Pro 4 layout; a real Traktor Pro 4 export is still needed for the export round trip.
 
+### Export
+
+Implementation: [`export/traktor.rs`](../crates/opencrate-core/src/export/traktor.rs). Written in the
+Traktor Pro 4 layout (`VERSION="20"`, `HEAD COMPANY="OpenCrate"`) for "Import Another Collection".
+
+- `ENTRY MODIFIED_DATE MODIFIED_TIME [LOCK="1" LOCK_MODIFICATION_TIME] TITLE ARTIST`. The lock is set
+  for tracks with BPM or grid. dj-data-converter tells users to "enable analysis lock" after importing
+  its files, and real files carry `LOCK="1"` on analysed tracks. That `LOCK` is this lock is likely
+  but **unverified**.
+- `LOCATION DIR FILE VOLUME`; `VOLUMEID` only when given (`--volume-id`). Real Windows values are 8 hex
+  digits (likely the volume serial). dj-data-converter writes no `VOLUMEID` either. Whether Traktor
+  needs it is **unverified**.
+- Not written: `AUDIO_ID` (Traktor's fingerprint), `INFO FLAGS` (undocumented bit field), `INFO COLOR`
+  (unknown index), `FILESIZE` (unit unverified), `LOUDNESS`.
+- `INFO KEY` is written as Open Key text (`1m`), `MUSICAL_KEY VALUE` as the 0-based number.
+- Grid: one `CUE_V2 TYPE="4"` per tempo marker (first `AutoGrid`, then `Beat Marker`) with
+  `<GRID BPM>`. Negative positions are moved forward by whole beats.
+- Cues: hot cue / memory → `TYPE 0`, fade-in 1, fade-out 2, load 3, loop 5 (`LEN`), `HOTCUE` slot or −1,
+  `NAME="n.n."` when unnamed, `COLOR="#RRGGBB"`. Fade lengths cannot be represented.
+- Playlists: crates become playlists; `UUID` is a stable 32-hex hash of the playlist path, so a
+  re-export updates the same playlist.
+- MP3 offset: dj-data-converter advertises a "26 ms grid offset" correction for MP3 between Traktor and
+  rekordbox, depending on the file's encoder header. Whether Mixxx and Traktor differ is **unverified**.
+  `--mp3-offset-ms` shifts cues and grid of MP3 files if the acceptance test shows an offset.
+
 ## Rekordbox XML
 
 Implementation: [`import/rekordbox.rs`](../crates/opencrate-core/src/import/rekordbox.rs).
@@ -99,6 +124,14 @@ pyrekordbox `rbxml.py` and its rekordbox 6 fixture (`.testdata/rekordbox 6/datab
 - `PLAYLISTS NODE Type="0"` folder (top `Name="ROOT" Count`), `Type="1"` playlist (`Entries`,
   `KeyType` 0 = TrackID, 1 = Location), entries `TRACK Key`.
 
+### Export
+
+Implementation: [`export/rekordbox.rs`](../crates/opencrate-core/src/export/rekordbox.rs).
+`TrackID` 1…n, `Location` percent-encoded (unreserved characters, `/ : ! $ & ' ( ) * + , ; = @`
+literal), `Kind` from the extension, times with 3 decimals (as rekordbox writes them), `TEMPO` per
+marker with `Battito`, `POSITION_MARK Num` slot or −1 with `Red Green Blue` on pads only (memory-cue
+colours are lost). Playlists use `KeyType="0"` (TrackID).
+
 ## M3U / M3U8
 
 Implementation: [`import/m3u.rs`](../crates/opencrate-core/src/import/m3u.rs).
@@ -108,6 +141,29 @@ Implementation: [`import/m3u.rs`](../crates/opencrate-core/src/import/m3u.rs).
 - `.m3u8` is UTF-8 (BOM tolerated); `.m3u` is read as UTF-8 if valid, otherwise Latin-1.
 - Relative paths are resolved against the playlist's folder; Windows paths (`E:\…`), UNC paths and
   `file://` URLs are accepted. The playlist name defaults to the file name.
+
+### Export
+
+Implementation: [`export/m3u.rs`](../crates/opencrate-core/src/export/m3u.rs). One UTF-8 `.m3u8` per
+playlist/crate in `<export dir>/Playlists/`, folders as sub-folders, `#EXTM3U`, `#PLAYLIST:<name>`,
+`#EXTINF:<s>,<artist> - <title>`. Paths are relative to the playlist file when the files were copied
+(same volume), otherwise absolute; target-OS separators, CRLF for Windows.
+
+## USB export layout
+
+```
+<stick>/
+  Music/<Artist>/<file>          (--copy-files; or Music/<Playlist>/, or Music/)
+  OpenCrate/traktor.nml          (or rekordbox.xml, or Playlists/…/*.m3u8)
+  OpenCrate/LIESMICH.txt         (German instructions)
+  OpenCrate/README.txt           (English instructions)
+```
+
+File and folder names are made FAT32/exFAT/NTFS-safe (`<>:"/\|?*` and control characters → `_`,
+no trailing dots/spaces, no reserved names, ≤ 120 characters). Collisions are detected
+case-insensitively and resolved with ` (2)`, ` (3)`, …. A file is copied only if size or modification
+time (± 2 s, FAT resolution) differ; copies go through `<name>.opencrate-part` and are renamed when
+complete.
 
 ## Key notations
 

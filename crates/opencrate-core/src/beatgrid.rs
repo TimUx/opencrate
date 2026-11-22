@@ -61,9 +61,44 @@ pub fn beat_times(markers: &[BeatMarker], until_sec: f64) -> Vec<f64> {
     out
 }
 
+/// Moves markers that lie before the start of the track (negative position) forward by whole
+/// beats, keeping the grid phase and bar position. Markers that would pass the next marker are
+/// dropped. Some DJ programs reject negative grid positions.
+pub fn non_negative(markers: &[BeatMarker]) -> Vec<BeatMarker> {
+    let mut out = Vec::with_capacity(markers.len());
+    for (i, m) in markers.iter().enumerate() {
+        if m.position_sec >= 0.0 || m.bpm <= 0.0 {
+            out.push(*m);
+            continue;
+        }
+        let step = 60.0 / m.bpm;
+        let n = (-m.position_sec / step).ceil();
+        let pos = m.position_sec + n * step;
+        let next = markers.get(i + 1).map_or(f64::INFINITY, |x| x.position_sec);
+        if pos < next - 1e-9 {
+            out.push(BeatMarker {
+                position_sec: pos.max(0.0),
+                bpm: m.bpm,
+                beat_in_bar: ((u64::from(m.beat_in_bar.max(1)) - 1 + n as u64) % 4) as u8 + 1,
+            });
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn negative_markers_move_forward_by_whole_beats() {
+        let m = [BeatMarker::new(-1.1, 120.0)];
+        let out = non_negative(&m);
+        assert!((out[0].position_sec - 0.4).abs() < 1e-9);
+        assert_eq!(out[0].beat_in_bar, 4, "three beats later");
+        let m = [BeatMarker::new(-1.0, 120.0), BeatMarker::new(0.0, 128.0)];
+        assert_eq!(non_negative(&m), vec![BeatMarker::new(0.0, 128.0)]);
+    }
 
     #[test]
     fn constant_tempo_becomes_one_marker() {

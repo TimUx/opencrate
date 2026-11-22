@@ -22,6 +22,21 @@ import them into **Traktor Pro 4** on a friend's computer.
 
 Details on every format: [docs/FORMATS.md](docs/FORMATS.md).
 
+### Command line
+
+```bash
+opencrate import mixxx                       # default Mixxx location; --dry-run for a preview
+opencrate import traktor collection.nml --into-folder Traktor
+# Three playlists to a USB stick for Traktor on Windows (stick mounted at /media/me/STICK):
+opencrate export traktor --out /media/me/STICK --target-os windows --volume E: --copy-files \
+    --playlist "Warm Up" --playlist "Friday Set" --playlist "Gigs/Peak Time"
+opencrate export rekordbox --out ./export --target-os macos --map /home/me/Music=/Users/me/Music
+opencrate export m3u --out /media/me/STICK --copy-files --layout playlist
+```
+
+The export writes `OpenCrate/traktor.nml` (or `rekordbox.xml`, `Playlists/*.m3u8`) plus
+`LIESMICH.txt`/`README.txt` with import instructions; copied audio goes to `Music/`.
+
 ## Architecture
 
 ```

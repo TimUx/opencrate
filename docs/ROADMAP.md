@@ -35,13 +35,21 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ⬜ Check against real files: your Mixxx library, a Traktor Pro 4 `collection.nml`, a rekordbox 6/7 XML export
 - ⬜ Unverified: meaning of Traktor `LOCK`, Traktor `INFO COLOR` mapping
 
-## Phase 4 – Exporters ⬜
+## Phase 4 – Exporters ✅
 
-- ⬜ Traktor NML (incl. analysis lock), Rekordbox XML, M3U
-- ⬜ Path rewriting for target OS / USB volume, optional file copy (incremental, collision handling)
-- ⬜ `LIESMICH.txt` with import instructions
-- ⬜ Round-trip tests (cues ± 1 ms)
-- ⬜ CLI `opencrate export traktor --target-os windows --volume E: --copy-files`
+- ✅ Two-step pipeline like the importers: `export::plan` (preview: counts, files to copy, warnings) and `export::execute` (copy, write atomically, progress + cancel)
+- ✅ Selection: whole library or chosen playlists/crates/folders, optional top-level folder
+- ✅ Traktor NML (Traktor Pro 4 layout, `VERSION="20"`): entries incl. analysis lock (`LOCK="1"`), key, tempo, grid markers, cues with colours; crates become playlists; stable playlist UUIDs
+- ✅ Rekordbox XML: tracks, TEMPO per grid segment, POSITION_MARK incl. hot cue colours
+- ✅ M3U8 per playlist (folders as sub-folders), relative or absolute paths, CRLF for Windows
+- ✅ Target paths for Windows (drive letter), macOS (volume name), Linux (mount point); prefix maps for files that are not copied; unmappable paths reported
+- ✅ File copy to `Music/<Artist|Playlist>/` or flat: FAT/NTFS-safe names, case-insensitive collision handling, only new/changed files (size + mtime), `.opencrate-part` temp files
+- ✅ `LIESMICH.txt` + `README.txt` with import instructions for the target program
+- ✅ Round-trip tests Mixxx → library → Traktor/Rekordbox → import (cues and grid ± 1 ms), end-to-end copy tests
+- ✅ CLI `opencrate export <traktor|rekordbox|m3u> [--out] [--target-os] [--volume] [--copy-files] [--layout] [--playlist …] [--map FROM=TO] [--mp3-offset-ms] [--dry-run] [--json]`
+- ⬜ **Acceptance test with Traktor Pro 4** (real stick, real library) – verifies `LOCK` = analysis lock, whether a missing `VOLUMEID`/`AUDIO_ID` matters, and whether MP3 cues need an offset (`--mp3-offset-ms`)
+- ⬜ Detect the stick's volume serial automatically for `VOLUMEID` (currently `--volume-id`)
+- ⬜ Rekordbox import check with rekordbox 6/7
 
 ## Phase 5 – Analysis ⬜
 

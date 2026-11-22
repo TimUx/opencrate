@@ -9,6 +9,7 @@ pub mod beatgrid;
 pub mod compute;
 pub mod db;
 pub mod error;
+pub mod export;
 pub mod import;
 pub mod key;
 pub mod model;

@@ -8,7 +8,7 @@ pub mod m3u;
 pub mod mixxx;
 pub mod rekordbox;
 pub mod traktor;
-mod util;
+pub(crate) mod util;
 
 use std::collections::HashMap;
 use std::path::Path;

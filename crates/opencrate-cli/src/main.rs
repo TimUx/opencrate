@@ -5,8 +5,10 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
-use opencrate_core::import::{self, ImportOptions, ImportedLibrary};
+use opencrate_core::export::{self, CopyLayout, ExportOptions, PathMap};
+use opencrate_core::import::{self, ImportOptions, ImportedLibrary, Warning};
 use opencrate_core::key::{Key, KeyNotation};
+use opencrate_core::model::NodeId;
 use opencrate_core::{Library, compute};
 
 #[derive(Parser)]
@@ -49,17 +51,52 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Export the library for another DJ application
+    /// Export the library (or some playlists) for another DJ application, e.g. to a USB stick
     Export {
         format: ExportFormat,
+        /// Output folder on this computer, usually the USB stick (default: current folder)
+        #[arg(long, default_value = ".")]
+        out: PathBuf,
+        /// Operating system of the computer the export is for (default: this one)
         #[arg(long)]
         target_os: Option<TargetOs>,
-        /// Drive letter (Windows, e.g. `E:`) or volume name (macOS) of the USB stick
+        /// Drive letter (Windows, e.g. `E:`), volume name (macOS) or mount point (Linux) of the
+        /// output folder on the target computer
         #[arg(long)]
         volume: Option<String>,
-        /// Copy the audio files to the target
+        /// Copy the audio files to `<out>/Music/`
         #[arg(long)]
         copy_files: bool,
+        /// Folder structure for copied files
+        #[arg(long, value_enum, default_value = "artist")]
+        layout: Layout,
+        /// Export only this playlist/crate/folder (name or path like `Gigs/Friday`); repeatable
+        #[arg(long = "playlist", value_name = "NAME")]
+        playlists: Vec<String>,
+        /// Rewrite paths of files that are not copied: `--map /media/me/STICK=E:/`; repeatable
+        #[arg(long = "map", value_name = "FROM=TO")]
+        maps: Vec<String>,
+        /// Put the exported playlists into this folder
+        #[arg(long)]
+        root_folder: Option<String>,
+        /// Traktor: volume serial of the target drive (`LOCATION VOLUMEID`), if known
+        #[arg(long)]
+        volume_id: Option<String>,
+        /// Traktor: do not set the analysis lock
+        #[arg(long)]
+        no_analysis_lock: bool,
+        /// Shift cues and beatgrid of MP3 files by this many milliseconds (positive = later),
+        /// to compensate decoder differences between DJ programs
+        #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
+        mp3_offset_ms: f64,
+        /// M3U: write absolute paths even when files are copied
+        #[arg(long)]
+        absolute_paths: bool,
+        /// Only show what would be exported
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        json: bool,
     },
     /// Analyse audio files (BPM, beatgrid, key, waveform)
     Analyze { files: Vec<PathBuf> },
@@ -96,6 +133,46 @@ enum TargetOs {
     Windows,
     Macos,
     Linux,
+}
+
+impl From<TargetOs> for export::TargetOs {
+    fn from(t: TargetOs) -> Self {
+        match t {
+            TargetOs::Windows => export::TargetOs::Windows,
+            TargetOs::Macos => export::TargetOs::MacOs,
+            TargetOs::Linux => export::TargetOs::Linux,
+        }
+    }
+}
+
+impl From<ExportFormat> for export::ExportFormat {
+    fn from(f: ExportFormat) -> Self {
+        match f {
+            ExportFormat::Traktor => export::ExportFormat::Traktor,
+            ExportFormat::Rekordbox => export::ExportFormat::Rekordbox,
+            ExportFormat::M3u => export::ExportFormat::M3u,
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Layout {
+    /// Music/<Artist>/<file>
+    Artist,
+    /// Music/<Playlist>/<file>
+    Playlist,
+    /// Music/<file>
+    Flat,
+}
+
+impl From<Layout> for CopyLayout {
+    fn from(l: Layout) -> Self {
+        match l {
+            Layout::Artist => CopyLayout::Artist,
+            Layout::Playlist => CopyLayout::Playlist,
+            Layout::Flat => CopyLayout::Flat,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -150,7 +227,50 @@ fn main() -> Result<()> {
             dry_run,
             json,
         )?,
-        Command::Export { .. } => bail!("export is not implemented yet (roadmap phase 4)"),
+        Command::Export {
+            format,
+            out,
+            target_os,
+            volume,
+            copy_files,
+            layout,
+            playlists,
+            maps,
+            root_folder,
+            volume_id,
+            no_analysis_lock,
+            absolute_paths,
+            mp3_offset_ms,
+            dry_run,
+            json,
+        } => {
+            let lib = Library::open(library_path(cli.library)?)?;
+            let mut opts = ExportOptions::new(format.into(), out);
+            if let Some(os) = target_os {
+                opts.target_os = os.into();
+            }
+            opts.volume = volume;
+            opts.copy_files = copy_files.then(|| layout.into());
+            opts.selection = resolve_nodes(&lib, &playlists)?;
+            opts.path_maps = maps
+                .iter()
+                .map(|m| match m.split_once('=') {
+                    Some((from, to)) => Ok(PathMap {
+                        from: from.into(),
+                        to: to.into(),
+                    }),
+                    None => bail!("--map expects FROM=TO, got '{m}'"),
+                })
+                .collect::<Result<_>>()?;
+            opts.root_folder = root_folder;
+            opts.volume_id = volume_id;
+            opts.analysis_lock = !no_analysis_lock;
+            opts.mp3_offset_ms = mp3_offset_ms;
+            if absolute_paths {
+                opts.m3u_relative = Some(false);
+            }
+            export_cmd(&lib, &opts, dry_run, json)?
+        }
         Command::Analyze { .. } => bail!("analysis is not implemented yet (roadmap phase 5)"),
     }
     Ok(())
@@ -245,24 +365,134 @@ fn import(
         "           {} cues ({} on pads), {} beatgrids",
         summary.cues, summary.hot_cues, summary.beatgrids
     );
-    if !imported.warnings.is_empty() {
-        println!("Warnings:  {}", imported.warnings.len());
-        for w in imported.warnings.iter().take(20) {
-            println!("  - {:?}: {}", w.kind, w.detail);
-        }
-        if imported.warnings.len() > 20 {
-            println!(
-                "  … {} more (use --json for all)",
-                imported.warnings.len() - 20
-            );
-        }
-    }
+    print_warnings(&imported.warnings);
     match report {
         Some(r) => println!(
             "Imported:  {} tracks added, {} updated; {} lists created, {} updated",
             r.tracks_added, r.tracks_updated, r.nodes_created, r.nodes_updated
         ),
         None => println!("Dry run – nothing was changed."),
+    }
+    Ok(())
+}
+
+/// Resolves `--playlist` arguments: full path (`Gigs/Friday`) or a unique name.
+fn resolve_nodes(lib: &Library, wanted: &[String]) -> Result<Vec<NodeId>> {
+    if wanted.is_empty() {
+        return Ok(Vec::new());
+    }
+    let nodes = lib.all_nodes()?;
+    let mut paths: std::collections::HashMap<NodeId, String> = std::collections::HashMap::new();
+    for n in &nodes {
+        // all_nodes is depth-first, so parents come first.
+        let p = match n.parent_id.and_then(|p| paths.get(&p)) {
+            Some(parent) => format!("{parent}/{}", n.name),
+            None => n.name.clone(),
+        };
+        paths.insert(n.id, p);
+    }
+    let mut out = Vec::new();
+    for w in wanted {
+        let w = w.trim_matches('/');
+        let by_path: Vec<_> = nodes.iter().filter(|n| paths[&n.id] == w).collect();
+        let hits = if by_path.is_empty() {
+            nodes.iter().filter(|n| n.name == w).collect()
+        } else {
+            by_path
+        };
+        match hits.as_slice() {
+            [n] => out.push(n.id),
+            [] => bail!("no playlist, crate or folder named '{w}'"),
+            many => bail!(
+                "'{w}' is ambiguous: {} – use the full path",
+                many.iter()
+                    .map(|n| paths[&n.id].as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        }
+    }
+    Ok(out)
+}
+
+fn print_warnings(warnings: &[Warning]) {
+    if warnings.is_empty() {
+        return;
+    }
+    println!("Warnings:  {}", warnings.len());
+    for w in warnings.iter().take(20) {
+        println!("  - {:?}: {}", w.kind, w.detail);
+    }
+    if warnings.len() > 20 {
+        println!("  … {} more (use --json for all)", warnings.len() - 20);
+    }
+}
+
+fn export_cmd(lib: &Library, opts: &ExportOptions, dry_run: bool, json: bool) -> Result<()> {
+    let plan = export::plan(lib, opts)?;
+    let report = if dry_run {
+        None
+    } else {
+        let quiet = json;
+        Some(export::execute(&plan, &mut |p| {
+            if !quiet {
+                eprintln!(
+                    "[{}/{}] {}",
+                    p.file_index + 1,
+                    p.file_count,
+                    p.current.display()
+                );
+            }
+            true
+        })?)
+    };
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "options": plan.options,
+                "summary": plan.summary,
+                "warnings": plan.warnings,
+                "outputs": plan.outputs,
+                "report": report,
+            }))?
+        );
+        return Ok(());
+    }
+    let s = &plan.summary;
+    println!(
+        "Export:    {} tracks, {} playlists, {} folders, {} cues ({} on pads), {} beatgrids",
+        s.tracks, s.playlists, s.folders, s.cues, s.hot_cues, s.beatgrids
+    );
+    if plan.options.copy_files.is_some() {
+        println!(
+            "Copy:      {} files ({:.1} MB), {} already up to date",
+            s.files_to_copy,
+            s.bytes_to_copy as f64 / 1e6,
+            s.files_up_to_date
+        );
+    }
+    print_warnings(&plan.warnings);
+    match report {
+        Some(r) => {
+            if plan.options.copy_files.is_some() {
+                println!(
+                    "Copied:    {} files ({:.1} MB)",
+                    r.files_copied,
+                    r.bytes_copied as f64 / 1e6
+                );
+            }
+            print_warnings(&r.warnings);
+            for f in &r.files_written {
+                println!("Written:   {}", f.display());
+            }
+        }
+        None => {
+            for f in &plan.outputs {
+                println!("Would write: {}", f.display());
+            }
+            println!("Dry run – nothing was written.");
+        }
     }
     Ok(())
 }
