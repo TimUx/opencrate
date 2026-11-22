@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<DJ_PLAYLISTS Version="1.0.0">
+  <PRODUCT Name="rekordbox" Version="6.8.5" Company="AlphaTheta"/>
+  <COLLECTION Entries="3">
+    <TRACK TrackID="101" Name="Track One" Artist="Artist A" Composer="" Album="Album A" Grouping=""
+           Genre="House" Kind="MP3 File" Size="14900000" TotalTime="372" DiscNumber="0"
+           TrackNumber="3" Year="2019" AverageBpm="124.00" DateAdded="2024-02-29" BitRate="320"
+           SampleRate="44100" Comments="warm-up &amp; more" PlayCount="2" Rating="204"
+           Location="file://localhost/E:/Music/House/Artist%20A%20-%20Track%20One.mp3" Remixer=""
+           Tonality="Am" Label="" Mix="" Colour="0xFF0000">
+      <TEMPO Inizio="0.100" Bpm="124.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="3" Start="0.100" Num="-1"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="30.000" Num="0" Red="50" Green="190" Blue="68"/>
+      <POSITION_MARK Name="" Type="0" Start="61.123" Num="7"/>
+      <POSITION_MARK Name="Loop 4" Type="4" Start="90.000" End="97.741935" Num="2"/>
+      <POSITION_MARK Name="Memory" Type="0" Start="120.000" Num="-1"/>
+      <POSITION_MARK Name="" Type="1" Start="5.000" Num="-1"/>
+      <POSITION_MARK Name="" Type="2" Start="340.000" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="102" Name="Tempo Change" Artist="Artist B" Genre="Techno" TotalTime="400"
+           AverageBpm="124.00" BitRate="900" SampleRate="48000" Rating="0" Tonality="8B"
+           DateAdded="2023-01-01"
+           Location="file://localhost/E:/Music/Techno/Artist%20B%20-%20Tempo%20Change.flac">
+      <TEMPO Inizio="0.000" Bpm="120.00" Metro="4/4" Battito="1"/>
+      <TEMPO Inizio="2.000" Bpm="120.00" Metro="4/4" Battito="1"/>
+      <TEMPO Inizio="4.000" Bpm="120.00" Metro="4/4" Battito="1"/>
+      <TEMPO Inizio="15.500" Bpm="128.00" Metro="4/4" Battito="4"/>
+      <TEMPO Inizio="17.375" Bpm="128.00" Metro="4/4" Battito="4"/>
+      <POSITION_MARK Name="Break" Type="0" Start="15.500" Num="1"/>
+    </TRACK>
+    <TRACK TrackID="103" Name="Mac Track" Artist="Artist C" TotalTime="200" Tonality=""
+           Location="file://localhost/Users/dj/Music/Mac%20Track%20%23%C3%A4.aiff"/>
+  </COLLECTION>
+  <PLAYLISTS>
+    <NODE Type="0" Name="ROOT" Count="2">
+      <NODE Type="0" Name="Gigs" Count="1">
+        <NODE Name="Friday Set" Type="1" KeyType="0" Entries="4">
+          <TRACK Key="102"/>
+          <TRACK Key="101"/>
+          <TRACK Key="102"/>
+          <TRACK Key="999"/>
+        </NODE>
+      </NODE>
+      <NODE Name="By Location" Type="1" KeyType="1" Entries="1">
+        <TRACK Key="file://localhost/Users/dj/Music/Mac%20Track%20%23%C3%A4.aiff"/>
+      </NODE>
+    </NODE>
+  </PLAYLISTS>
+</DJ_PLAYLISTS>

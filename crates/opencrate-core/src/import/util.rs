@@ -40,7 +40,13 @@ pub(crate) fn parse_year(s: &str) -> Option<i32> {
 
 /// Track number from `3`, `03`, `3/12`.
 pub(crate) fn parse_track_no(s: &str) -> Option<u32> {
-    s.trim().split('/').next()?.trim().parse().ok().filter(|&n| n > 0)
+    s.trim()
+        .split('/')
+        .next()?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|&n| n > 0)
 }
 
 /// Days since 1970-01-01 for a proleptic Gregorian date (Howard Hinnant's algorithm).
@@ -81,7 +87,6 @@ pub(crate) fn parse_datetime(s: &str) -> Option<i64> {
     Some(secs)
 }
 
-#[allow(dead_code)] // used by the Rekordbox importer
 /// Converts a `file://` URL or plain path into a local path string (percent-decoded).
 pub(crate) fn file_url_to_path(url: &str) -> String {
     let rest = url
@@ -119,7 +124,10 @@ mod tests {
     fn datetimes() {
         assert_eq!(parse_datetime("1970-01-01"), Some(0));
         assert_eq!(parse_datetime("2000-03-01 00:00:00"), Some(951_868_800));
-        assert_eq!(parse_datetime("2024-02-29T12:30:15.250Z"), Some(1_709_209_815));
+        assert_eq!(
+            parse_datetime("2024-02-29T12:30:15.250Z"),
+            Some(1_709_209_815)
+        );
         assert_eq!(parse_datetime("2024/2/29"), Some(1_709_164_800));
         assert_eq!(parse_datetime("2024-13-01"), None);
         assert_eq!(parse_datetime("garbage"), None);

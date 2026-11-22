@@ -121,10 +121,8 @@ impl ImportedLibrary {
         for t in &mut self.tracks {
             if !Path::new(&t.track.path).is_file() {
                 t.track.missing = true;
-                self.warnings.push(Warning::new(
-                    WarningKind::MissingFile,
-                    t.track.path.clone(),
-                ));
+                self.warnings
+                    .push(Warning::new(WarningKind::MissingFile, t.track.path.clone()));
             }
         }
     }
@@ -153,7 +151,11 @@ pub struct ImportReport {
 /// Tracks are matched by source id first, then by path. Existing tracks keep their own values
 /// where the import has none; a locked BPM is never changed. Playlists/crates with the same name
 /// at the same place are updated instead of duplicated.
-pub fn apply(lib: &Library, imported: &ImportedLibrary, opts: &ImportOptions) -> Result<ImportReport> {
+pub fn apply(
+    lib: &Library,
+    imported: &ImportedLibrary,
+    opts: &ImportOptions,
+) -> Result<ImportReport> {
     lib.transaction(|lib| {
         let mut report = ImportReport {
             summary: imported.summary(),
@@ -230,10 +232,18 @@ fn merge_track(old: &Track, new: &Track) -> Track {
         samplerate: new.samplerate.or(old.samplerate),
         file_size: new.file_size.or(old.file_size),
         file_mtime: new.file_mtime.or(old.file_mtime),
-        bpm: if old.bpm_locked { old.bpm } else { new.bpm.or(old.bpm) },
+        bpm: if old.bpm_locked {
+            old.bpm
+        } else {
+            new.bpm.or(old.bpm)
+        },
         bpm_locked: old.bpm_locked || new.bpm_locked,
         key: new.key.or(old.key),
-        rating: if new.rating > 0 { new.rating } else { old.rating },
+        rating: if new.rating > 0 {
+            new.rating
+        } else {
+            old.rating
+        },
         color: new.color.or(old.color),
         date_added: old.date_added,
         analyzed_at: old.analyzed_at,
@@ -268,10 +278,18 @@ fn store_nodes(
     report: &mut ImportReport,
 ) -> Result<()> {
     for n in nodes {
-        let name = if n.name.trim().is_empty() { "Unnamed" } else { &n.name };
+        let name = if n.name.trim().is_empty() {
+            "Unnamed"
+        } else {
+            &n.name
+        };
         let id = ensure_node(lib, parent, name, n.kind, report)?;
         if n.kind.holds_tracks() {
-            let tracks: Vec<TrackId> = n.tracks.iter().filter_map(|&i| ids.get(i).copied()).collect();
+            let tracks: Vec<TrackId> = n
+                .tracks
+                .iter()
+                .filter_map(|&i| ids.get(i).copied())
+                .collect();
             lib.set_node_tracks(id, &tracks)?;
         }
         store_nodes(lib, Some(id), &n.children, ids, report)?;

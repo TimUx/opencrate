@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
+use opencrate_core::import::{self, ImportOptions, ImportedLibrary};
 use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::{Library, compute};
 
@@ -33,8 +34,20 @@ enum Command {
     /// Import a library from another DJ application
     Import {
         format: ImportFormat,
-        /// Path to the source library (database, NML, XML or playlist file)
-        path: PathBuf,
+        /// Source file: mixxxdb.sqlite, .nml, rekordbox .xml or .m3u/.m3u8
+        /// (Mixxx: defaults to the standard location)
+        path: Option<PathBuf>,
+        /// Put imported playlists/crates into this top-level folder
+        #[arg(long)]
+        into_folder: Option<String>,
+        /// Keep cues/beatgrids of tracks that already exist in the library
+        #[arg(long)]
+        keep_existing_cues: bool,
+        /// Only show what would be imported
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        json: bool,
     },
     /// Export the library for another DJ application
     Export {
@@ -119,7 +132,24 @@ fn main() -> Result<()> {
             println!("{}", key.format(to.into()));
         }
         Command::GpuInfo { json } => gpu_info(json)?,
-        Command::Import { .. } => bail!("import is not implemented yet (roadmap phase 3)"),
+        Command::Import {
+            format,
+            path,
+            into_folder,
+            keep_existing_cues,
+            dry_run,
+            json,
+        } => import(
+            cli.library,
+            format,
+            path,
+            ImportOptions {
+                into_folder,
+                replace_cues: !keep_existing_cues,
+            },
+            dry_run,
+            json,
+        )?,
         Command::Export { .. } => bail!("export is not implemented yet (roadmap phase 4)"),
         Command::Analyze { .. } => bail!("analysis is not implemented yet (roadmap phase 5)"),
     }
@@ -159,6 +189,81 @@ fn info(library: Option<PathBuf>, json: bool) -> Result<()> {
         "Nodes:     {} playlists, {} crates, {} folders",
         stats.playlists, stats.crates, stats.folders
     );
+    Ok(())
+}
+
+fn import(
+    library: Option<PathBuf>,
+    format: ImportFormat,
+    path: Option<PathBuf>,
+    opts: ImportOptions,
+    dry_run: bool,
+    json: bool,
+) -> Result<()> {
+    let path = match (path, format) {
+        (Some(p), _) => p,
+        (None, ImportFormat::Mixxx) => match import::mixxx::default_paths()
+            .into_iter()
+            .find(|p| p.is_file())
+        {
+            Some(p) => p,
+            None => bail!("no Mixxx database found in the default locations – pass its path"),
+        },
+        (None, _) => bail!("pass the file to import"),
+    };
+    let imported: ImportedLibrary = match format {
+        ImportFormat::Mixxx => import::mixxx::read(&path)?,
+        ImportFormat::Traktor => import::traktor::read(&path)?,
+        ImportFormat::Rekordbox => import::rekordbox::read(&path)?,
+        ImportFormat::M3u => import::m3u::read(&path)?,
+    };
+    let summary = imported.summary();
+    let report = if dry_run {
+        None
+    } else {
+        let lib = Library::open(library_path(library)?)?;
+        Some(import::apply(&lib, &imported, &opts)?)
+    };
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "source": path,
+                "summary": summary,
+                "warnings": imported.warnings,
+                "report": report,
+            }))?
+        );
+        return Ok(());
+    }
+    println!("Source:    {}", path.display());
+    println!(
+        "Found:     {} tracks ({} missing files), {} playlists, {} crates, {} folders",
+        summary.tracks, summary.missing_files, summary.playlists, summary.crates, summary.folders
+    );
+    println!(
+        "           {} cues ({} on pads), {} beatgrids",
+        summary.cues, summary.hot_cues, summary.beatgrids
+    );
+    if !imported.warnings.is_empty() {
+        println!("Warnings:  {}", imported.warnings.len());
+        for w in imported.warnings.iter().take(20) {
+            println!("  - {:?}: {}", w.kind, w.detail);
+        }
+        if imported.warnings.len() > 20 {
+            println!(
+                "  … {} more (use --json for all)",
+                imported.warnings.len() - 20
+            );
+        }
+    }
+    match report {
+        Some(r) => println!(
+            "Imported:  {} tracks added, {} updated; {} lists created, {} updated",
+            r.tracks_added, r.tracks_updated, r.nodes_created, r.nodes_updated
+        ),
+        None => println!("Dry run – nothing was changed."),
+    }
     Ok(())
 }
 

@@ -23,14 +23,17 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ✅ 25 unit tests (round trips, validation, cascades, atomicity)
 - ✅ CLI `opencrate info` (`--library` / `OPENCRATE_LIBRARY`)
 
-## Phase 3 – Importers ⬜
+## Phase 3 – Importers ✅
 
-- ⬜ Mixxx (`mixxxdb.sqlite`, read-only; cues, beatgrid protobuf, key, playlists, crates)
-- ⬜ Traktor NML
-- ⬜ Rekordbox XML
-- ⬜ M3U / M3U8
-- ⬜ Fixtures in `tests/fixtures/` for every format, verified against the programs' sources
-- ⬜ CLI `opencrate import <format> <path>`
+- ✅ Shared pipeline: read-only parsers produce a preview (`ImportedLibrary` + summary + warnings); `apply` merges atomically (match by source id, then path; BPM lock respected; lists updated instead of duplicated; optional target folder)
+- ✅ Mixxx (`mixxxdb.sqlite` via temporary copy): metadata, cues (stereo samples), BeatGrid/BeatMap protobuf, keys, playlists (no Auto DJ / set log), crates
+- ✅ Traktor NML 19/20: locations (Windows/macOS), info, tempo, key (0-based, verified with real Traktor Pro 4 data), lock, CUE_V2 incl. grid markers and colours, folder tree
+- ✅ Rekordbox XML: tracks, TEMPO (per-bar entries merged), POSITION_MARK, playlists by TrackID or Location
+- ✅ M3U / M3U8 (extended info, relative/Windows/URL paths, Latin-1 fallback)
+- ✅ Fixtures in `tests/fixtures/` and integration tests; formats documented with sources in [FORMATS.md](FORMATS.md)
+- ✅ CLI `opencrate import <mixxx|traktor|rekordbox|m3u> [path] [--into-folder] [--dry-run] [--json]`
+- ⬜ Check against real files: your Mixxx library, a Traktor Pro 4 `collection.nml`, a rekordbox 6/7 XML export
+- ⬜ Unverified: meaning of Traktor `LOCK`, Traktor `INFO COLOR` mapping
 
 ## Phase 4 – Exporters ⬜
 

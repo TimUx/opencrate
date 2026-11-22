@@ -22,7 +22,11 @@ fn reads_tracks_metadata_and_keys() {
     let lib = mixxx::read(&fixture()).unwrap();
     assert_eq!(lib.app, "mixxx");
     let titles: Vec<&str> = lib.tracks.iter().map(|t| t.track.title.as_str()).collect();
-    assert_eq!(titles, ["Track One", "Tempo Change", "No Analysis"], "deleted track skipped");
+    assert_eq!(
+        titles,
+        ["Track One", "Tempo Change", "No Analysis"],
+        "deleted track skipped"
+    );
 
     let t1 = &lib.tracks[0].track;
     assert_eq!(t1.path, "/music/House/Artist A - Track One.mp3");
@@ -38,13 +42,21 @@ fn reads_tracks_metadata_and_keys() {
     assert_eq!(t1.file_size, Some(14_900_000));
     assert_eq!(t1.bpm, Some(124.0));
     assert!(t1.bpm_locked);
-    assert_eq!(t1.key, Some("Am".parse::<Key>().unwrap()), "key_id 22 = A minor");
+    assert_eq!(
+        t1.key,
+        Some("Am".parse::<Key>().unwrap()),
+        "key_id 22 = A minor"
+    );
     assert_eq!(t1.rating, 4);
     assert_eq!(t1.color, Some(0xFF0000));
     assert_eq!(t1.date_added, 1_709_209_815);
     assert!(t1.missing, "fixture paths do not exist");
 
-    assert_eq!(lib.tracks[1].track.key, Some("C".parse().unwrap()), "key_id 1 = C major");
+    assert_eq!(
+        lib.tracks[1].track.key,
+        Some("C".parse().unwrap()),
+        "key_id 1 = C major"
+    );
     assert_eq!(lib.tracks[2].track.key, None, "key_id 0 = invalid");
     assert_eq!(lib.tracks[2].track.bpm, None);
     assert_eq!(lib.tracks[0].external_id, "1");
@@ -112,7 +124,10 @@ fn reads_regular_playlists_and_crates_only() {
         ]
     );
     let s = lib.summary();
-    assert_eq!((s.tracks, s.missing_files, s.playlists, s.crates), (3, 3, 2, 1));
+    assert_eq!(
+        (s.tracks, s.missing_files, s.playlists, s.crates),
+        (3, 3, 2, 1)
+    );
     assert_eq!((s.hot_cues, s.cues, s.beatgrids), (4, 8, 2));
 }
 
@@ -131,7 +146,10 @@ fn applies_into_library_and_reimports_without_duplicates() {
     assert_eq!((stats.tracks, stats.cues, stats.hot_cues), (3, 8, 4));
     assert_eq!((stats.playlists, stats.crates, stats.folders), (2, 1, 1));
 
-    let folder = lib.find_child_node(None, "Mixxx", NodeKind::Folder).unwrap().unwrap();
+    let folder = lib
+        .find_child_node(None, "Mixxx", NodeKind::Folder)
+        .unwrap()
+        .unwrap();
     let friday = lib
         .find_child_node(Some(folder.id), "Friday Set", NodeKind::Playlist)
         .unwrap()
@@ -143,7 +161,10 @@ fn applies_into_library_and_reimports_without_duplicates() {
         .collect();
     assert_eq!(titles, ["Tempo Change", "Track One", "Tempo Change"]);
 
-    let t1 = lib.track_by_path("/music/House/Artist A - Track One.mp3").unwrap().unwrap();
+    let t1 = lib
+        .track_by_path("/music/House/Artist A - Track One.mp3")
+        .unwrap()
+        .unwrap();
     assert_eq!(lib.cues(t1.id).unwrap().len(), 7);
     assert_eq!(lib.beat_markers(t1.id).unwrap().len(), 1);
     assert_eq!(lib.track_id_by_source("mixxx", "1").unwrap(), Some(t1.id));

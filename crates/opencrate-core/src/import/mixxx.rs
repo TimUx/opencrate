@@ -175,9 +175,8 @@ fn read_connection(conn: &Connection) -> Result<ImportedLibrary> {
     read_cues(conn, &index_of, &samplerates, &mut out)?;
 
     // Playlists (only regular ones) and crates. Mixxx has no folders.
-    let mut stmt = conn.prepare(
-        "SELECT id, name FROM Playlists WHERE hidden = ?1 ORDER BY position, id",
-    )?;
+    let mut stmt =
+        conn.prepare("SELECT id, name FROM Playlists WHERE hidden = ?1 ORDER BY position, id")?;
     let playlists: Vec<(i64, String)> = stmt
         .query_map([PLAYLIST_NOT_HIDDEN], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
@@ -188,7 +187,8 @@ fn read_connection(conn: &Connection) -> Result<ImportedLibrary> {
             id,
             &index_of,
         )?;
-        out.nodes.push(ImportedNode::list(name, NodeKind::Playlist, tracks));
+        out.nodes
+            .push(ImportedNode::list(name, NodeKind::Playlist, tracks));
     }
     let mut stmt = conn.prepare("SELECT id, name FROM crates ORDER BY name COLLATE NOCASE")?;
     let crates: Vec<(i64, String)> = stmt
@@ -201,7 +201,8 @@ fn read_connection(conn: &Connection) -> Result<ImportedLibrary> {
             id,
             &index_of,
         )?;
-        out.nodes.push(ImportedNode::list(name, NodeKind::Crate, tracks));
+        out.nodes
+            .push(ImportedNode::list(name, NodeKind::Crate, tracks));
     }
     Ok(out)
 }
@@ -269,7 +270,10 @@ fn read_cues(
         if hotcue >= i64::from(HOT_CUE_SLOTS) {
             out.warnings.push(Warning::new(
                 WarningKind::UnsupportedCue,
-                format!("{path}: hot cue {} kept as memory cue (only 8 pads)", hotcue + 1),
+                format!(
+                    "{path}: hot cue {} kept as memory cue (only 8 pads)",
+                    hotcue + 1
+                ),
             ));
         }
         let kind = match kind {

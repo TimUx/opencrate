@@ -46,8 +46,16 @@ pub fn read(path: &Path) -> Result<ImportedLibrary> {
 /// Windows `VOLUME="E:"` → `E:/Music/a.mp3`; macOS volume name → `/Volumes/<name>/…`.
 pub fn location_to_path(volume: &str, dir: &str, file: &str) -> String {
     let dir = dir.replace(SEP, "/");
-    let dir = if dir.ends_with('/') { dir } else { format!("{dir}/") };
-    let dir = if dir.starts_with('/') { dir } else { format!("/{dir}") };
+    let dir = if dir.ends_with('/') {
+        dir
+    } else {
+        format!("{dir}/")
+    };
+    let dir = if dir.starts_with('/') {
+        dir
+    } else {
+        format!("/{dir}")
+    };
     let b = volume.as_bytes();
     if volume.is_empty() {
         format!("{dir}{file}")
@@ -99,12 +107,18 @@ fn attrs(e: &BytesStart<'_>) -> HashMap<String, String> {
 }
 
 fn num(a: &HashMap<String, String>, k: &str) -> Option<f64> {
-    a.get(k)?.trim().parse().ok().filter(|v: &f64| v.is_finite())
+    a.get(k)?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|v: &f64| v.is_finite())
 }
 
 fn int(a: &HashMap<String, String>, k: &str) -> Option<i64> {
     let s = a.get(k)?.trim();
-    s.parse().ok().or_else(|| s.parse::<f64>().ok().map(|f| f as i64))
+    s.parse()
+        .ok()
+        .or_else(|| s.parse::<f64>().ok().map(|f| f as i64))
 }
 
 fn text(a: &HashMap<String, String>, k: &str) -> String {
@@ -245,7 +259,10 @@ pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
                 let root = stack.is_empty() && name == "$ROOT";
                 let (node, skip) = match kind.as_str() {
                     "FOLDER" => (ImportedNode::folder(name, Vec::new()), root),
-                    "PLAYLIST" => (ImportedNode::list(name, NodeKind::Playlist, Vec::new()), false),
+                    "PLAYLIST" => (
+                        ImportedNode::list(name, NodeKind::Playlist, Vec::new()),
+                        false,
+                    ),
                     other => {
                         out.warnings.push(Warning::new(
                             WarningKind::Skipped,
@@ -259,19 +276,17 @@ pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
                     close_node(&mut stack, &mut out.nodes);
                 }
             }
-            b"PRIMARYKEY" if in_playlist_entry => {
-                if text(&a, "TYPE") == "TRACK" {
-                    let key = text(&a, "KEY");
-                    match (index_of_key.get(&key), stack.last_mut()) {
-                        (Some(&i), Some(open)) if open.node.kind == NodeKind::Playlist => {
-                            open.node.tracks.push(i);
-                        }
-                        (None, Some(_)) => out.warnings.push(Warning::new(
-                            WarningKind::Skipped,
-                            format!("playlist entry not in collection: {key}"),
-                        )),
-                        _ => {}
+            b"PRIMARYKEY" if in_playlist_entry && text(&a, "TYPE") == "TRACK" => {
+                let key = text(&a, "KEY");
+                match (index_of_key.get(&key), stack.last_mut()) {
+                    (Some(&i), Some(open)) if open.node.kind == NodeKind::Playlist => {
+                        open.node.tracks.push(i);
                     }
+                    (None, Some(_)) => out.warnings.push(Warning::new(
+                        WarningKind::Skipped,
+                        format!("playlist entry not in collection: {key}"),
+                    )),
+                    _ => {}
                 }
             }
             _ => {}
@@ -304,7 +319,9 @@ fn read_info(a: &HashMap<String, String>, t: &mut Track) {
     t.genre = text(a, "GENRE");
     t.comment = text(a, "COMMENT");
     // BITRATE is bits per second.
-    t.bitrate = int(a, "BITRATE").filter(|b| *b > 0).map(|b| (b / 1000) as u32);
+    t.bitrate = int(a, "BITRATE")
+        .filter(|b| *b > 0)
+        .map(|b| (b / 1000) as u32);
     t.duration_sec = num(a, "PLAYTIME_FLOAT")
         .or_else(|| num(a, "PLAYTIME"))
         .filter(|d| *d > 0.0);
@@ -333,7 +350,10 @@ fn finish_entry(en: Entry, out: &mut ImportedLibrary, index_of_key: &mut HashMap
     if file.is_empty() {
         out.warnings.push(Warning::new(
             WarningKind::Skipped,
-            format!("entry without file location: {} - {}", track.artist, track.title),
+            format!(
+                "entry without file location: {} - {}",
+                track.artist, track.title
+            ),
         ));
         return;
     }
@@ -346,7 +366,11 @@ fn finish_entry(en: Entry, out: &mut ImportedLibrary, index_of_key: &mut HashMap
     for c in raw {
         let start_sec = c.start_ms / 1000.0;
         let length_sec = c.len_ms / 1000.0;
-        let label = if c.name == UNNAMED { String::new() } else { c.name };
+        let label = if c.name == UNNAMED {
+            String::new()
+        } else {
+            c.name
+        };
         let mut slot = u8::try_from(c.hotcue)
             .ok()
             .filter(|s| *s < HOT_CUE_SLOTS && !slots.contains(s));
@@ -440,7 +464,10 @@ mod tests {
             location_to_path("Macintosh HD", "/:Users/:dj/:Music/:", "b.mp3"),
             "/Volumes/Macintosh HD/Users/dj/Music/b.mp3"
         );
-        assert_eq!(location_to_path("", "/:home/:dj/:", "c.mp3"), "/home/dj/c.mp3");
+        assert_eq!(
+            location_to_path("", "/:home/:dj/:", "c.mp3"),
+            "/home/dj/c.mp3"
+        );
     }
 
     #[test]

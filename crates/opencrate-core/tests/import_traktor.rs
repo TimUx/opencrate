@@ -30,10 +30,17 @@ fn reads_collection() {
             "/Volumes/Macintosh HD/Users/dj/Music/Mac Track.aiff",
         ]
     );
-    assert!(lib.warnings.iter().any(|w| w.kind == WarningKind::Skipped && w.detail.contains("Broken")));
+    assert!(
+        lib.warnings
+            .iter()
+            .any(|w| w.kind == WarningKind::Skipped && w.detail.contains("Broken"))
+    );
 
     let t = &lib.tracks[0].track;
-    assert_eq!((t.title.as_str(), t.artist.as_str()), ("Track One", "Artist A"));
+    assert_eq!(
+        (t.title.as_str(), t.artist.as_str()),
+        ("Track One", "Artist A")
+    );
     assert_eq!(t.album, "Album A & Friends");
     assert_eq!(t.track_no, Some(3));
     assert_eq!((t.genre.as_str(), t.comment.as_str()), ("House", "warm-up"));
@@ -45,9 +52,16 @@ fn reads_collection() {
     assert_eq!(t.bpm, Some(124.0));
     assert!(t.bpm_locked, "LOCK=1");
     assert_eq!(t.key, Some("Am".parse::<Key>().unwrap()), "VALUE 21");
-    assert_eq!(lib.tracks[0].external_id, "E:/:Music/:House/:Artist A - Track One.mp3");
+    assert_eq!(
+        lib.tracks[0].external_id,
+        "E:/:Music/:House/:Artist A - Track One.mp3"
+    );
 
-    assert_eq!(lib.tracks[1].track.key, Some("C".parse().unwrap()), "VALUE 0 = C major");
+    assert_eq!(
+        lib.tracks[1].track.key,
+        Some("C".parse().unwrap()),
+        "VALUE 0 = C major"
+    );
     assert!(!lib.tracks[1].track.bpm_locked);
     // No MUSICAL_KEY: the Open Key text "12m" (= D minor) is used.
     assert_eq!(lib.tracks[2].track.key, Some("Dm".parse().unwrap()));
@@ -81,7 +95,10 @@ fn converts_cues_from_milliseconds() {
 #[test]
 fn reads_grid_markers() {
     let lib = traktor::read(&fixture()).unwrap();
-    assert_eq!(lib.tracks[0].beat_markers, vec![BeatMarker::new(0.1, 124.0)]);
+    assert_eq!(
+        lib.tracks[0].beat_markers,
+        vec![BeatMarker::new(0.1, 124.0)]
+    );
     assert_eq!(
         lib.tracks[1].beat_markers,
         vec![BeatMarker::new(0.0, 120.0), BeatMarker::new(15.5, 128.0)],
@@ -92,7 +109,11 @@ fn reads_grid_markers() {
 #[test]
 fn reads_playlist_tree() {
     let lib = traktor::read(&fixture()).unwrap();
-    let top: Vec<(&str, NodeKind)> = lib.nodes.iter().map(|n| (n.name.as_str(), n.kind)).collect();
+    let top: Vec<(&str, NodeKind)> = lib
+        .nodes
+        .iter()
+        .map(|n| (n.name.as_str(), n.kind))
+        .collect();
     assert_eq!(
         top,
         [
@@ -107,8 +128,16 @@ fn reads_playlist_tree() {
     assert_eq!(gigs.children[0].name, "Friday Set");
     assert_eq!(gigs.children[0].tracks, [1, 0, 1]);
     assert_eq!(lib.nodes[2].tracks, [2]);
-    assert!(lib.warnings.iter().any(|w| w.detail.contains("Missing.mp3")));
-    assert!(lib.warnings.iter().any(|w| w.detail.contains("Recently Added")));
+    assert!(
+        lib.warnings
+            .iter()
+            .any(|w| w.detail.contains("Missing.mp3"))
+    );
+    assert!(
+        lib.warnings
+            .iter()
+            .any(|w| w.detail.contains("Recently Added"))
+    );
 }
 
 #[test]
@@ -118,7 +147,10 @@ fn applies_into_library() {
     import::apply(&lib, &imported, &ImportOptions::default()).unwrap();
     let s = lib.stats().unwrap();
     assert_eq!((s.tracks, s.playlists, s.folders), (3, 3, 1));
-    let gigs = lib.find_child_node(None, "Gigs", NodeKind::Folder).unwrap().unwrap();
+    let gigs = lib
+        .find_child_node(None, "Gigs", NodeKind::Folder)
+        .unwrap()
+        .unwrap();
     let friday = lib.child_nodes(Some(gigs.id)).unwrap();
     assert_eq!(friday[0].name, "Friday Set");
     assert_eq!(lib.node_tracks(friday[0].id).unwrap().len(), 3);
