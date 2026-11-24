@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! IPC tests with Tauri's mock runtime: every command is invoked with exactly the argument
+//! names and JSON shapes the UI sends (`ui/src/lib/api.ts`, `ui/src/lib/types.ts`).
+
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
+use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_assets};
+use tauri::webview::InvokeRequest;
+use tauri::{Manager, WebviewWindow, WebviewWindowBuilder};
+
+use crate::commands::AppState;
+
+struct Harness {
+    _dir: tempfile::TempDir,
+    _app: tauri::App<MockRuntime>,
+    webview: WebviewWindow<MockRuntime>,
+}
+
+fn fixtures() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures")
+}
+
+fn harness() -> Harness {
+    let dir = tempfile::tempdir().unwrap();
+    let app = crate::with_commands(mock_builder())
+        .build(mock_context(noop_assets()))
+        .unwrap();
+    app.manage(AppState::open(dir.path().join("library.sqlite")).unwrap());
+    let webview = WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    Harness {
+        _dir: dir,
+        _app: app,
+        webview,
+    }
+}
+
+impl Harness {
+    fn raw(&self, cmd: &str, args: Value) -> Result<InvokeResponseBody, Value> {
+        tauri::test::get_ipc_response(
+            &self.webview,
+            InvokeRequest {
+                cmd: cmd.into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                // The app's own origin (Linux/macOS); remote origins are rejected by the ACL.
+                url: if cfg!(windows) {
+                    "http://tauri.localhost"
+                } else {
+                    "tauri://localhost"
+                }
+                .parse()
+                .unwrap(),
+                body: InvokeBody::Json(args),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+    }
+
+    fn call(&self, cmd: &str, args: Value) -> Value {
+        match self.raw(cmd, args) {
+            Ok(body) => body.deserialize::<Value>().unwrap(),
+            Err(e) => panic!("{cmd} failed: {e}"),
+        }
+    }
+}
+
+fn import_fixtures(h: &Harness) {
+    let mixxx = fixtures().join("mixxx/mixxxdb.sqlite");
+    let preview = h.call(
+        "import_preview",
+        json!({ "format": "mixxx", "path": mixxx }),
+    );
+    assert_eq!(preview["summary"]["tracks"], 3);
+    let report = h.call(
+        "import_apply",
+        json!({ "intoFolder": "Mixxx", "replaceCues": true }),
+    );
+    assert_eq!(report["tracks_added"], 3);
+}
+
+#[test]
+fn library_and_tree_commands() {
+    let h = harness();
+    assert_eq!(h.call("library_stats", json!({}))["tracks"], 0);
+    import_fixtures(&h);
+
+    let tracks = h.call("list_tracks", json!({}));
+    assert_eq!(tracks.as_array().unwrap().len(), 3);
+    let nodes = h.call("list_nodes", json!({}));
+    let folder = nodes
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["name"] == "Mixxx")
+        .unwrap();
+    assert_eq!(folder["kind"], "folder");
+
+    let id = h.call(
+        "create_node",
+        json!({ "parent": null, "name": "Friday", "kind": "playlist" }),
+    );
+    let ids: Vec<i64> = tracks
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["id"].as_i64().unwrap())
+        .collect();
+    h.call(
+        "add_tracks_to_node",
+        json!({ "id": id, "tracks": [ids[0], ids[1]] }),
+    );
+    h.call(
+        "set_node_tracks",
+        json!({ "id": id, "tracks": [ids[1], ids[0], ids[1]] }),
+    );
+    assert_eq!(
+        h.call("node_tracks", json!({ "id": id })),
+        json!([ids[1], ids[0], ids[1]])
+    );
+    h.call(
+        "remove_tracks_from_node",
+        json!({ "id": id, "tracks": [ids[1]] }),
+    );
+    assert_eq!(h.call("node_tracks", json!({ "id": id })), json!([ids[0]]));
+
+    h.call("rename_node", json!({ "id": id, "name": "Saturday" }));
+    h.call(
+        "move_node",
+        json!({ "id": id, "parent": folder["id"], "index": 0 }),
+    );
+    let moved = h.call("list_nodes", json!({}));
+    let n = moved
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["id"] == id)
+        .unwrap();
+    assert_eq!(
+        (n["name"].as_str(), &n["parent_id"]),
+        (Some("Saturday"), &folder["id"])
+    );
+    h.call("delete_node", json!({ "id": id }));
+    assert!(
+        h.raw("move_node", json!({ "id": id, "parent": null, "index": 0 }))
+            .is_err()
+    );
+}
+
+#[test]
+fn track_editing_commands() {
+    let h = harness();
+    import_fixtures(&h);
+    let tracks = h.call("list_tracks", json!({}));
+    let mut track = tracks[0].clone();
+    let id = track["id"].clone();
+
+    let detail = h.call("track_detail", json!({ "id": id }));
+    assert!(!detail["cues"].as_array().unwrap().is_empty());
+    assert_eq!(detail["file_exists"], false);
+
+    track["title"] = json!("Edited");
+    track["rating"] = json!(9); // clamped to 5
+    track["key"] = json!(21);
+    let saved = h.call("update_track", json!({ "track": track }));
+    assert_eq!(
+        (saved["title"].as_str(), saved["rating"].as_i64()),
+        (Some("Edited"), Some(5))
+    );
+
+    let cues = h.call(
+        "set_cues",
+        json!({
+            "trackId": id,
+            "cues": [{
+                "id": 0, "track_id": id, "kind": "hot_cue", "slot": 0, "start_sec": 1.5,
+                "length_sec": 0, "label": "Drop", "color": 0x32be44
+            }, {
+                "id": 0, "track_id": id, "kind": "loop", "slot": null, "start_sec": 8.0,
+                "length_sec": 3.87, "label": "", "color": null
+            }]
+        }),
+    );
+    assert_eq!(cues.as_array().unwrap().len(), 2);
+    assert!(cues[0]["id"].as_i64().unwrap() > 0);
+
+    h.call(
+        "set_beat_markers",
+        json!({ "trackId": id, "markers": [{ "position_sec": 0.1, "bpm": 124.0, "beat_in_bar": 1 }] }),
+    );
+    let detail = h.call("track_detail", json!({ "id": id }));
+    assert_eq!(detail["beat_markers"][0]["bpm"], 124.0);
+
+    // No waveform yet: empty raw response.
+    match h.raw("track_waveform", json!({ "id": id })).unwrap() {
+        InvokeResponseBody::Raw(b) => assert!(b.is_empty()),
+        other => panic!("expected raw bytes, got {other:?}"),
+    }
+
+    assert_eq!(
+        h.call("format_key", json!({ "key": 21, "notation": "camelot" })),
+        "8A"
+    );
+    assert_eq!(h.call("parse_key", json!({ "text": "8A" })), 21);
+    h.call("delete_tracks", json!({ "ids": [id] }));
+    assert_eq!(
+        h.call("list_tracks", json!({})).as_array().unwrap().len(),
+        2
+    );
+}
+
+#[test]
+fn analysis_and_waveform() {
+    let h = harness();
+    let dir = tempfile::tempdir().unwrap();
+    let m3u = dir.path().join("fixtures.m3u8");
+    let flac = fixtures()
+        .join("audio/loop_124_am.flac")
+        .canonicalize()
+        .unwrap();
+    std::fs::write(&m3u, format!("#EXTM3U\n{}\n", flac.display())).unwrap();
+    h.call("import_preview", json!({ "format": "m3u", "path": m3u }));
+    h.call(
+        "import_apply",
+        json!({ "intoFolder": null, "replaceCues": false }),
+    );
+    let id = h.call("list_tracks", json!({}))[0]["id"].clone();
+
+    let report = h.call(
+        "analyze_tracks",
+        json!({ "request": { "tracks": [id], "overwrite": false, "bpm_min": 85.0, "bpm_max": 175.0, "backend": "cpu" } }),
+    );
+    assert_eq!(report["analyzed"], 1);
+    let detail = h.call("track_detail", json!({ "id": id }));
+    assert_eq!(detail["track"]["bpm"], 124.0);
+    assert_eq!(detail["track"]["key"], 21);
+    assert_eq!(detail["file_exists"], true);
+
+    match h.raw("track_waveform", json!({ "id": id })).unwrap() {
+        InvokeResponseBody::Raw(b) => {
+            assert_eq!(
+                u32::from_le_bytes(b[0..4].try_into().unwrap()),
+                1,
+                "version"
+            );
+            let overview = u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize;
+            assert_eq!(overview, 4000);
+            assert_eq!(
+                b.len() - 8 - overview,
+                4 * 1800,
+                "12 s × 150 points × 4 bytes"
+            );
+        }
+        other => panic!("expected raw bytes, got {other:?}"),
+    }
+}
+
+#[test]
+fn export_commands_take_the_ui_options() {
+    let h = harness();
+    import_fixtures(&h);
+    let out = tempfile::tempdir().unwrap();
+    let options = json!({
+        "format": "traktor",
+        "out_dir": out.path(),
+        "export_dir": "OpenCrate",
+        "target_os": "windows",
+        "volume": "E:",
+        "copy_files": null,
+        "music_dir": "Music",
+        "path_maps": [{ "from": "/music", "to": "E:/Music" }],
+        "selection": [],
+        "root_folder": null,
+        "analysis_lock": true,
+        "volume_id": null,
+        "m3u_relative": null,
+        "mp3_offset_ms": 0.0
+    });
+    let preview = h.call("export_preview", json!({ "options": options }));
+    assert_eq!(preview["summary"]["tracks"], 3);
+    let report = h.call("export_run", json!({ "options": options }));
+    assert_eq!(report["cancelled"], false);
+    assert!(out.path().join("OpenCrate/traktor.nml").is_file());
+    assert!(out.path().join("OpenCrate/LIESMICH.txt").is_file());
+
+    // macOS target and copy layout use the UI's enum spellings.
+    let mut mac = options.clone();
+    mac["target_os"] = json!("mac_os");
+    mac["volume"] = json!("STICK");
+    mac["copy_files"] = json!("playlist");
+    h.call("export_preview", json!({ "options": mac }));
+}

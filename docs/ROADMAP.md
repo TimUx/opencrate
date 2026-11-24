@@ -66,11 +66,19 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ⬜ GPU: shared-memory FFT and flux on the GPU (to make it worthwhile), batching several tracks
 - ⬜ Variable tempo (multiple grid markers) for live recordings
 
-## Phase 6 – User interface ⬜
+## Phase 6 – User interface ✅
 
-- ⬜ Library tree (drag & drop, rename, nesting), virtualised track table (50k tracks)
-- ⬜ Track panel: coloured waveform, beatgrid, playback, hot-cue pads, memory cues, loops, grid/BPM edit, tap tempo
-- ⬜ Metadata/tag editor, import/export wizards with preview and warnings, keyboard shortcuts
+- ✅ Tauri command layer over the core (library, tree, tracks, cues, grid, waveform as raw bytes, import preview/apply, export preview/run, analysis); long jobs run in the background with progress events and cancel; playback via the asset protocol (scope limited to loaded tracks)
+- ✅ IPC tests with Tauri's mock runtime, invoking every command with the UI's exact argument names and JSON shapes
+- ✅ Sidebar: collection, folder/playlist/crate tree with nesting, inline rename (double-click/F2), context menu, drag & drop (move nodes, drop tracks onto lists)
+- ✅ Track table: virtualised (fixed row height, only visible rows rendered), sortable, configurable columns (right-click the header), multi-select (Shift/Ctrl), quick search, BPM range, key filter, harmonic matching ("Matching" = key ± 1 and BPM ± 6 % of the loaded track), inline star rating, reorder by drag in playlists, context menu (add to list, remove, analyse, delete)
+- ✅ Track panel: three-band waveform (zoomable detail with beatgrid and downbeats, overview with cues), scrubbing, playback, 8 coloured hot-cue pads (set/jump/rename/recolour/move/delete), memory cues, loops in beats, load cue, quantise, grid shift (±1/±10 ms), BPM edit, ½/×2, "1 here", tap tempo, BPM lock
+- ✅ Metadata editor (right panel): tags, key, BPM, lock, rating, colour, comment, file info
+- ✅ Import, export and analysis wizards with preview, warnings, progress and cancel; settings (language, key notation, BPM range, compute backend, shortcuts)
+- ✅ Keyboard shortcuts (Space, 1–8, Shift+1–8, M, ←/→, ↑/↓, Enter, Ctrl+F, Ctrl+I, Delete, F2); German and English
+- ✅ Browser demo mode (no Tauri): an in-memory demo library, so the UI can be developed and tried with `npm run dev`
+- ⬜ Cover art, column resizing, undo
+- ⬜ Check in the real desktop window on all three platforms (playback codecs depend on the system WebView)
 
 ## Phase 7 – Delivery ⬜
 

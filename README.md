@@ -39,6 +39,21 @@ opencrate analyze --library-tracks           # analyse new library tracks (BPM l
 The export writes `OpenCrate/traktor.nml` (or `rekordbox.xml`, `Playlists/*.m3u8`) plus
 `LIESMICH.txt`/`README.txt` with import instructions; copied audio goes to `Music/`.
 
+## User interface
+
+Dark, Mixo-style layout:
+- **Sidebar:** collection and a folder/playlist/crate tree with drag & drop.
+- **Track table:** virtualised, with search, BPM/key filters and harmonic matching.
+- **Track panel:** three-band waveform with beatgrid, playback, 8 hot-cue pads, memory cues and
+  loops, grid editing and tap tempo.
+- **Metadata editor:** opens on the right.
+- **Wizards:** import, export and analysis, each with a preview and warnings.
+- **Languages:** German and English.
+
+Run `./dev.sh bash -c "cd ui && npm run dev"` and open http://localhost:1420 in a browser to see the
+interface with a demo library (no Tauri backend needed). `./dev.sh cargo tauri dev` runs the real
+app.
+
 ## Architecture
 
 ```

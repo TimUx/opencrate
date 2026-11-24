@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Mirrors of the Rust types (crates/opencrate-core/src/model.rs and src-tauri/src/commands.rs).
+
+export type TrackId = number;
+export type NodeId = number;
+
+export interface Track {
+  id: TrackId;
+  path: string;
+  title: string;
+  artist: string;
+  album: string;
+  genre: string;
+  comment: string;
+  year: number | null;
+  track_no: number | null;
+  duration_sec: number | null;
+  bitrate: number | null;
+  samplerate: number | null;
+  file_size: number | null;
+  file_mtime: number | null;
+  bpm: number | null;
+  bpm_locked: boolean;
+  /** 0–11 major C…B, 12–23 minor c…b */
+  key: number | null;
+  rating: number;
+  /** 0xRRGGBB */
+  color: number | null;
+  date_added: number;
+  analyzed_at: number | null;
+  missing: boolean;
+}
+
+export type CueKind = 'hot_cue' | 'memory' | 'loop' | 'load' | 'fade_in' | 'fade_out';
+
+export interface Cue {
+  id: number;
+  track_id: TrackId;
+  kind: CueKind;
+  slot: number | null;
+  start_sec: number;
+  length_sec: number;
+  label: string;
+  color: number | null;
+}
+
+export interface BeatMarker {
+  position_sec: number;
+  bpm: number;
+  beat_in_bar: number;
+}
+
+export type NodeKind = 'folder' | 'playlist' | 'crate';
+
+export interface Node {
+  id: NodeId;
+  parent_id: NodeId | null;
+  name: string;
+  kind: NodeKind;
+  position: number;
+}
+
+export interface LibraryStats {
+  tracks: number;
+  missing: number;
+  analyzed: number;
+  hot_cues: number;
+  cues: number;
+  playlists: number;
+  crates: number;
+  folders: number;
+}
+
+export interface TrackDetail {
+  track: Track;
+  cues: Cue[];
+  beat_markers: BeatMarker[];
+  file_exists: boolean;
+}
+
+/** Waveform v1: 4 bytes per point `[peak, low, mid, high]`. */
+export interface WaveformData {
+  overview: Uint8Array;
+  detail: Uint8Array;
+  /** detail points per second */
+  detailRate: number;
+}
+
+export interface AppInfo {
+  version: string;
+  os: string;
+  arch: string;
+  library_path: string;
+}
+
+export interface DeviceInfo {
+  name: string;
+  backend: string;
+  kind: string;
+  driver: string;
+}
+
+export type WarningKind =
+  | 'missing_file'
+  | 'skipped'
+  | 'unsupported_cue'
+  | 'invalid_value'
+  | 'unmappable_path'
+  | 'renamed'
+  | 'copy_failed';
+
+export interface Warning {
+  kind: WarningKind;
+  detail: string;
+}
+
+export type ImportFormat = 'mixxx' | 'traktor' | 'rekordbox' | 'm3u';
+
+export interface ImportSummary {
+  tracks: number;
+  missing_files: number;
+  hot_cues: number;
+  cues: number;
+  beatgrids: number;
+  playlists: number;
+  crates: number;
+  folders: number;
+}
+
+export interface ImportPreview {
+  source: string;
+  summary: ImportSummary;
+  warnings: Warning[];
+}
+
+export interface ImportReport {
+  summary: ImportSummary;
+  tracks_added: number;
+  tracks_updated: number;
+  nodes_created: number;
+  nodes_updated: number;
+}
+
+export type ExportFormat = 'traktor' | 'rekordbox' | 'm3u';
+export type TargetOs = 'windows' | 'mac_os' | 'linux';
+export type CopyLayout = 'artist' | 'playlist' | 'flat';
+
+export interface ExportOptions {
+  format: ExportFormat;
+  out_dir: string;
+  export_dir: string;
+  target_os: TargetOs;
+  volume: string | null;
+  copy_files: CopyLayout | null;
+  music_dir: string;
+  path_maps: { from: string; to: string }[];
+  selection: NodeId[];
+  root_folder: string | null;
+  analysis_lock: boolean;
+  volume_id: string | null;
+  m3u_relative: boolean | null;
+  mp3_offset_ms: number;
+}
+
+export interface ExportSummary {
+  tracks: number;
+  playlists: number;
+  folders: number;
+  cues: number;
+  hot_cues: number;
+  beatgrids: number;
+  missing_files: number;
+  files_to_copy: number;
+  files_up_to_date: number;
+  bytes_to_copy: number;
+}
+
+export interface ExportPreview {
+  summary: ExportSummary;
+  warnings: Warning[];
+  outputs: string[];
+}
+
+export interface ExportReport {
+  files_copied: number;
+  files_up_to_date: number;
+  bytes_copied: number;
+  files_written: string[];
+  warnings: Warning[];
+  cancelled: boolean;
+}
+
+export interface CopyProgress {
+  file_index: number;
+  file_count: number;
+  bytes_done: number;
+  bytes_total: number;
+  current: string;
+}
+
+export type BackendChoice = 'auto' | 'cpu' | 'gpu';
+
+export interface AnalyzeRequest {
+  tracks: TrackId[];
+  overwrite: boolean;
+  bpm_min: number;
+  bpm_max: number;
+  backend: BackendChoice;
+}
+
+export interface AnalysisProgress {
+  done: number;
+  total: number;
+  path: string;
+  error: string | null;
+}
+
+export interface AnalysisReport {
+  analyzed: number;
+  bpm_set: number;
+  key_set: number;
+  skipped_locked: number;
+  failed: [string, string][];
+  cancelled: boolean;
+}

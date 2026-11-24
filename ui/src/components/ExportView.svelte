@@ -1,0 +1,276 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<script lang="ts">
+  import { onDestroy, onMount } from 'svelte';
+  import { api } from '../lib/api';
+  import { formatBytes } from '../lib/format';
+  import { t } from '../lib/i18n.svelte';
+  import { app } from '../lib/state.svelte';
+  import type {
+    CopyLayout,
+    CopyProgress,
+    ExportFormat,
+    ExportOptions,
+    ExportPreview,
+    ExportReport,
+    NodeId,
+    TargetOs,
+  } from '../lib/types';
+  import Warnings from './Warnings.svelte';
+
+  const FORMATS: { id: ExportFormat; label: string }[] = [
+    { id: 'traktor', label: 'Traktor' },
+    { id: 'rekordbox', label: 'Rekordbox XML' },
+    { id: 'm3u', label: 'M3U8' },
+  ];
+  const OS: { id: TargetOs; label: string }[] = [
+    { id: 'windows', label: 'Windows' },
+    { id: 'mac_os', label: 'macOS' },
+    { id: 'linux', label: 'Linux' },
+  ];
+
+  let format = $state<ExportFormat>('traktor');
+  let outDir = $state('');
+  let targetOs = $state<TargetOs>('windows');
+  let volume = $state('E:');
+  let copy = $state(true);
+  let layout = $state<CopyLayout>('artist');
+  let rootFolder = $state('');
+  let analysisLock = $state(true);
+  let mp3Offset = $state(0);
+  let selection = $state<NodeId[]>(app.exportSelection);
+  let preview = $state<ExportPreview | null>(null);
+  let report = $state<ExportReport | null>(null);
+  let progress = $state<CopyProgress | null>(null);
+  let running = $state(false);
+  let unlisten: (() => void) | null = null;
+
+  const options = $derived<ExportOptions>({
+    format,
+    out_dir: outDir,
+    export_dir: 'OpenCrate',
+    target_os: targetOs,
+    volume: volume.trim() || null,
+    copy_files: copy ? layout : null,
+    music_dir: 'Music',
+    path_maps: [],
+    selection,
+    root_folder: rootFolder.trim() || null,
+    analysis_lock: analysisLock,
+    volume_id: null,
+    m3u_relative: null,
+    mp3_offset_ms: mp3Offset,
+  });
+
+  // Refresh the preview shortly after every change.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const o = $state.snapshot(options);
+    report = null;
+    clearTimeout(timer);
+    if (!o.out_dir) {
+      preview = null;
+      return;
+    }
+    timer = setTimeout(async () => {
+      try {
+        preview = await api.exportPreview(o);
+      } catch (e) {
+        preview = null;
+        app.toast(String(e), 'error');
+      }
+    }, 250);
+  });
+
+  onMount(async () => {
+    unlisten = await api.onExportProgress((p) => (progress = p));
+    app.exportSelection = [];
+  });
+  onDestroy(() => unlisten?.());
+
+  async function browse() {
+    const p = await api.pickFolder();
+    if (p) {
+      outDir = p;
+      // macOS: the mount folder name is the volume name.
+      if (targetOs === 'mac_os') volume = p.split(/[\\/]/).filter(Boolean).pop() ?? volume;
+    }
+  }
+
+  function setOs(os: TargetOs) {
+    targetOs = os;
+    if (os === 'windows' && !/^[a-z]:?$/i.test(volume)) volume = 'E:';
+    if (os === 'mac_os') volume = outDir.split(/[\\/]/).filter(Boolean).pop() ?? '';
+    if (os === 'linux') volume = '';
+  }
+
+  function toggle(id: NodeId) {
+    selection = selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id];
+  }
+
+  async function run() {
+    running = true;
+    progress = null;
+    report = (await app.guard(() => api.exportRun($state.snapshot(options)))) ?? null;
+    running = false;
+    if (report && !report.cancelled) app.toast(t('export.doneToast'));
+  }
+
+  const depth = (id: NodeId | null): number => {
+    let d = 0;
+    for (
+      let n = app.nodes.find((x) => x.id === id);
+      n?.parent_id != null;
+      n = app.nodes.find((x) => x.id === n!.parent_id)
+    )
+      d++;
+    return d;
+  };
+</script>
+
+<div class="view">
+  <h1>{t('export.title')}</h1>
+  <p class="lead">{t('export.lead')}</p>
+
+  <div class="formats">
+    {#each FORMATS as f (f.id)}
+      <button class="card" class:on={format === f.id} onclick={() => (format = f.id)}
+        >{f.label}</button
+      >
+    {/each}
+  </div>
+
+  <div class="cols">
+    <section>
+      <h2>{t('export.what')}</h2>
+      <label class="check">
+        <input type="checkbox" checked={selection.length === 0} onchange={() => (selection = [])} />
+        <b>{t('export.wholeLibrary')}</b>
+      </label>
+      <div class="lists">
+        {#each app.nodes as n (n.id)}
+          <label class="check" style:padding-left="{depth(n.id) * 16}px">
+            <input
+              type="checkbox"
+              checked={selection.includes(n.id)}
+              onchange={() => toggle(n.id)}
+            />
+            {n.kind === 'folder' ? '▸' : n.kind === 'crate' ? '▣' : '≡'}
+            {n.name}
+          </label>
+        {/each}
+      </div>
+      <label class="field">
+        <span>{t('export.rootFolder')}</span>
+        <input bind:value={rootFolder} placeholder={t('export.rootFolderPlaceholder')} />
+      </label>
+    </section>
+
+    <section>
+      <h2>{t('export.where')}</h2>
+      <div class="field">
+        <span>{t('export.outDir')}</span>
+        <div class="line">
+          <input bind:value={outDir} placeholder="/media/…/STICK" />
+          <button onclick={browse}>{t('common.browse')}</button>
+        </div>
+      </div>
+      <div class="field">
+        <span>{t('export.targetOs')}</span>
+        <div class="seg">
+          {#each OS as o (o.id)}
+            <button class:on={targetOs === o.id} onclick={() => setOs(o.id)}>{o.label}</button>
+          {/each}
+        </div>
+      </div>
+      <label class="field">
+        <span
+          >{targetOs === 'windows'
+            ? t('export.driveLetter')
+            : targetOs === 'mac_os'
+              ? t('export.volumeName')
+              : t('export.mountPoint')}</span
+        >
+        <input
+          bind:value={volume}
+          placeholder={targetOs === 'windows' ? 'E:' : targetOs === 'mac_os' ? 'STICK' : '/media/…'}
+        />
+      </label>
+      <label class="check">
+        <input type="checkbox" bind:checked={copy} />{t('export.copyFiles')}
+      </label>
+      {#if copy}
+        <label class="field">
+          <span>{t('export.layout')}</span>
+          <select bind:value={layout}>
+            <option value="artist">Music/&lt;Artist&gt;/</option>
+            <option value="playlist">Music/&lt;Playlist&gt;/</option>
+            <option value="flat">Music/</option>
+          </select>
+        </label>
+      {/if}
+      {#if format === 'traktor'}
+        <label class="check"
+          ><input type="checkbox" bind:checked={analysisLock} />{t('export.analysisLock')}</label
+        >
+      {/if}
+      <label class="field">
+        <span>{t('export.mp3Offset')}</span>
+        <input type="number" bind:value={mp3Offset} step="1" />
+      </label>
+    </section>
+  </div>
+
+  {#if preview}
+    {@const s = preview.summary}
+    <div class="summary">
+      <strong
+        >{t('export.summary', { tracks: s.tracks, lists: s.playlists, cues: s.hot_cues })}</strong
+      >
+      {#if copy}<span
+          >{t('export.copySummary', {
+            n: s.files_to_copy,
+            size: formatBytes(s.bytes_to_copy),
+            upToDate: s.files_up_to_date,
+          })}</span
+        >{/if}
+      <span class="dim">{t('export.writes')}: {preview.outputs.join(', ')}</span>
+    </div>
+    <Warnings warnings={preview.warnings} />
+  {:else if !outDir}
+    <p class="note">{t('export.chooseOut')}</p>
+  {/if}
+
+  <div class="actions">
+    <button
+      class="primary"
+      disabled={!preview || running || preview.summary.tracks === 0}
+      onclick={run}>{t('export.run')}</button
+    >
+    {#if running}
+      <button onclick={() => api.cancelJob()}>{t('common.cancel')}</button>
+    {/if}
+  </div>
+  {#if running && progress}
+    <div class="progress">
+      <div
+        class="bar"
+        style:width="{(100 * progress.bytes_done) / Math.max(1, progress.bytes_total)}%"
+      ></div>
+    </div>
+    <p class="dim">{progress.file_index + 1} / {progress.file_count} · {progress.current}</p>
+  {/if}
+  {#if report}
+    <div class="summary ok">
+      <strong>{report.cancelled ? t('export.cancelled') : `✓ ${t('export.done')}`}</strong>
+      {#if copy}<span
+          >{t('export.copied', {
+            n: report.files_copied,
+            size: formatBytes(report.bytes_copied),
+            upToDate: report.files_up_to_date,
+          })}</span
+        >{/if}
+      {#each report.files_written as f (f)}<span class="dim">{f}</span>{/each}
+    </div>
+    <Warnings warnings={report.warnings} />
+  {/if}
+</div>

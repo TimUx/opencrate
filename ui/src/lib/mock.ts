@@ -1,0 +1,458 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// In-memory demo backend for running the UI in a plain browser (no Tauri). Generates a
+// deterministic library so the interface can be developed and tested without real data.
+import type { Backend } from './api';
+import type {
+  AnalysisProgress,
+  BeatMarker,
+  CopyProgress,
+  Cue,
+  Node,
+  NodeId,
+  Track,
+  TrackId,
+  WaveformData,
+} from './types';
+
+function rng(seed: number) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) / 4294967296;
+  };
+}
+
+const ARTISTS = [
+  'Nora Vale',
+  'Kalt & Klar',
+  'Moonwake',
+  'Dexter Rhine',
+  'Sublevel',
+  'Ana Ferro',
+  'Lumen 7',
+  'The Night Shift',
+  'Ostkreuz',
+  'Marlo Kent',
+  'Pulsewidth',
+  'Vienna Drift',
+];
+const WORDS = [
+  'Midnight',
+  'Signal',
+  'Echoes',
+  'Warehouse',
+  'Drift',
+  'Neon',
+  'Afterglow',
+  'Pressure',
+  'Gravity',
+  'Velvet',
+  'Static',
+  'Horizon',
+  'Tidal',
+  'Circuit',
+  'Ember',
+  'Low End',
+];
+const GENRES = ['House', 'Tech House', 'Techno', 'Deep House', 'Drum & Bass', 'Disco'];
+
+function buildLibrary() {
+  const r = rng(42);
+  const pick = <T>(a: T[]) => a[Math.floor(r() * a.length)];
+  const tracks: Track[] = [];
+  const cues = new Map<TrackId, Cue[]>();
+  const grids = new Map<TrackId, BeatMarker[]>();
+  for (let i = 1; i <= 240; i++) {
+    const genre = pick(GENRES);
+    const bpm =
+      genre === 'Drum & Bass' ? 172 + Math.round(r() * 4) : 118 + Math.round(r() * 14 * 2) / 2;
+    const analyzed = r() > 0.15;
+    const duration = 240 + Math.round(r() * 240);
+    const t: Track = {
+      id: i,
+      path: `/home/dj/Music/${genre}/${pick(ARTISTS)} - ${pick(WORDS)} ${pick(WORDS)}.mp3`,
+      title: `${pick(WORDS)} ${pick(WORDS)}${r() > 0.7 ? ' (Extended Mix)' : ''}`,
+      artist: pick(ARTISTS),
+      album: r() > 0.5 ? `${pick(WORDS)} EP` : '',
+      genre,
+      comment: '',
+      year: 2015 + Math.floor(r() * 11),
+      track_no: null,
+      duration_sec: duration,
+      bitrate: 320,
+      samplerate: 44100,
+      file_size: duration * 40000,
+      file_mtime: null,
+      bpm: analyzed ? bpm : null,
+      bpm_locked: r() > 0.9,
+      key: analyzed ? Math.floor(r() * 24) : null,
+      rating: Math.floor(r() * 6),
+      color: r() > 0.8 ? pick([0xe03c3c, 0x32be44, 0x3c78e0, 0xf2d21b]) : null,
+      date_added: 1_700_000_000 + Math.floor(r() * 60_000_000),
+      analyzed_at: analyzed ? 1_730_000_000 : null,
+      missing: r() > 0.97,
+    };
+    tracks.push(t);
+    if (analyzed) {
+      const first = r() * (60 / bpm);
+      grids.set(i, [{ position_sec: first, bpm, beat_in_bar: 1 }]);
+      const beat = 60 / bpm;
+      const list: Cue[] = [
+        {
+          id: i * 100,
+          track_id: i,
+          kind: 'load',
+          slot: null,
+          start_sec: first,
+          length_sec: 0,
+          label: '',
+          color: null,
+        },
+      ];
+      const pads = Math.floor(r() * 6);
+      for (let p = 0; p < pads; p++) {
+        list.push({
+          id: i * 100 + p + 1,
+          track_id: i,
+          kind: 'hot_cue',
+          slot: p,
+          start_sec: first + beat * 32 * (p * 2 + 1),
+          length_sec: 0,
+          label: p === 0 ? 'Intro' : p === 2 ? 'Drop' : '',
+          color: null,
+        });
+      }
+      if (r() > 0.5) {
+        list.push({
+          id: i * 100 + 20,
+          track_id: i,
+          kind: 'loop',
+          slot: null,
+          start_sec: first + beat * 64,
+          length_sec: beat * 16,
+          label: 'Loop 16',
+          color: null,
+        });
+      }
+      cues.set(i, list);
+    }
+  }
+  const nodes: Node[] = [
+    { id: 1, parent_id: null, name: 'Gigs', kind: 'folder', position: 0 },
+    { id: 2, parent_id: 1, name: 'Friday Set', kind: 'playlist', position: 0 },
+    { id: 3, parent_id: 1, name: 'Warm Up', kind: 'playlist', position: 1 },
+    { id: 4, parent_id: null, name: 'Peak Time', kind: 'crate', position: 1 },
+    { id: 5, parent_id: null, name: 'Mixxx', kind: 'folder', position: 2 },
+    { id: 6, parent_id: 5, name: 'Late Night', kind: 'playlist', position: 0 },
+  ];
+  const members = new Map<NodeId, TrackId[]>([
+    [2, [12, 5, 77, 31, 8, 140, 91, 23]],
+    [3, [3, 4, 18, 66, 102]],
+    [4, [5, 8, 40, 41, 42, 120, 130]],
+    [6, [200, 201, 7]],
+  ]);
+  return { tracks, cues, grids, nodes, members };
+}
+
+function demoWaveform(id: TrackId, duration: number): WaveformData {
+  const r = rng(id * 7919);
+  const rate = 150;
+  const n = Math.round(duration * rate);
+  const detail = new Uint8Array(n * 4);
+  const beat = 60 / 124;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const phase = (t % beat) / beat;
+    const section = Math.sin((t / duration) * Math.PI * 6) * 0.3 + 0.7;
+    const breakdown = t > duration * 0.45 && t < duration * 0.55 ? 0.25 : 1;
+    const kick = Math.exp(-phase * 9) * breakdown;
+    const low = Math.min(1, kick * 0.9 * section);
+    const mid = Math.min(1, 0.12 + 0.22 * section * r() + kick * 0.15);
+    const high = Math.min(1, 0.05 + 0.2 * r() * (phase > 0.45 && phase < 0.6 ? 1.8 : 0.5));
+    const peak = Math.min(1, Math.max(low, mid, high) * 1.1);
+    detail.set([peak * 255, low * 255, mid * 255, high * 255], i * 4);
+  }
+  const overview = new Uint8Array(1000 * 4);
+  for (let o = 0; o < 1000; o++) {
+    const a = Math.floor((o * n) / 1000);
+    const b = Math.max(a + 1, Math.floor(((o + 1) * n) / 1000));
+    const acc = [0, 0, 0, 0];
+    for (let i = a; i < b; i++) {
+      acc[0] = Math.max(acc[0], detail[i * 4]);
+      for (let k = 1; k < 4; k++) acc[k] += detail[i * 4 + k] / (b - a);
+    }
+    overview.set(acc, o * 4);
+  }
+  return { overview, detail, detailRate: rate };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function createMockBackend(): Backend {
+  const db = buildLibrary();
+  let nextNode = 100;
+  let nextCue = 100_000;
+  const analysisListeners = new Set<(p: AnalysisProgress) => void>();
+  const exportListeners = new Set<(p: CopyProgress) => void>();
+  let cancelled = false;
+
+  const track = (id: TrackId) => {
+    const t = db.tracks.find((x) => x.id === id);
+    if (!t) throw new Error(`track ${id} not found`);
+    return t;
+  };
+  const reindex = (parent: NodeId | null) =>
+    db.nodes
+      .filter((n) => n.parent_id === parent)
+      .sort((a, b) => a.position - b.position)
+      .forEach((n, i) => (n.position = i));
+
+  return {
+    demo: true,
+    appInfo: async () => ({ version: 'demo', os: 'browser', arch: '', library_path: '(demo)' }),
+    computeDevices: async () => [{ name: 'Demo CPU', backend: 'cpu', kind: 'cpu', driver: '' }],
+    libraryStats: async () => ({
+      tracks: db.tracks.length,
+      missing: db.tracks.filter((t) => t.missing).length,
+      analyzed: db.tracks.filter((t) => t.analyzed_at).length,
+      hot_cues: [...db.cues.values()].flat().filter((c) => c.slot !== null).length,
+      cues: [...db.cues.values()].flat().length,
+      playlists: db.nodes.filter((n) => n.kind === 'playlist').length,
+      crates: db.nodes.filter((n) => n.kind === 'crate').length,
+      folders: db.nodes.filter((n) => n.kind === 'folder').length,
+    }),
+    listTracks: async () => structuredClone(db.tracks),
+    listNodes: async () => {
+      const out: Node[] = [];
+      const walk = (parent: NodeId | null) =>
+        db.nodes
+          .filter((n) => n.parent_id === parent)
+          .sort((a, b) => a.position - b.position)
+          .forEach((n) => {
+            out.push({ ...n });
+            walk(n.id);
+          });
+      walk(null);
+      return out;
+    },
+    nodeTracks: async (id) => [...(db.members.get(id) ?? [])],
+    createNode: async (parent, name, kind) => {
+      const id = nextNode++;
+      const position = db.nodes.filter((n) => n.parent_id === parent).length;
+      db.nodes.push({ id, parent_id: parent, name, kind, position });
+      return id;
+    },
+    renameNode: async (id, name) => {
+      const n = db.nodes.find((x) => x.id === id);
+      if (n) n.name = name;
+    },
+    moveNode: async (id, parent, index) => {
+      const n = db.nodes.find((x) => x.id === id);
+      if (!n) return;
+      for (let p = parent; p !== null; p = db.nodes.find((x) => x.id === p)?.parent_id ?? null) {
+        if (p === id) throw new Error('cannot move a folder into itself');
+      }
+      const old = n.parent_id;
+      n.parent_id = parent;
+      const siblings = db.nodes
+        .filter((x) => x.parent_id === parent && x.id !== id)
+        .sort((a, b) => a.position - b.position);
+      siblings.splice(Math.min(index, siblings.length), 0, n);
+      siblings.forEach((x, i) => (x.position = i));
+      reindex(old);
+    },
+    deleteNode: async (id) => {
+      const doomed = new Set([id]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const n of db.nodes) {
+          if (n.parent_id !== null && doomed.has(n.parent_id) && !doomed.has(n.id)) {
+            doomed.add(n.id);
+            grew = true;
+          }
+        }
+      }
+      const parent = db.nodes.find((n) => n.id === id)?.parent_id ?? null;
+      db.nodes = db.nodes.filter((n) => !doomed.has(n.id));
+      reindex(parent);
+    },
+    addTracksToNode: async (id, tracks) => {
+      const list = db.members.get(id) ?? [];
+      const kind = db.nodes.find((n) => n.id === id)?.kind;
+      for (const t of tracks) if (kind !== 'crate' || !list.includes(t)) list.push(t);
+      db.members.set(id, list);
+    },
+    removeTracksFromNode: async (id, tracks) => {
+      db.members.set(
+        id,
+        (db.members.get(id) ?? []).filter((t) => !tracks.includes(t)),
+      );
+    },
+    setNodeTracks: async (id, tracks) => {
+      db.members.set(id, [...tracks]);
+    },
+    trackDetail: async (id) => ({
+      track: structuredClone(track(id)),
+      cues: structuredClone(db.cues.get(id) ?? []),
+      beat_markers: structuredClone(db.grids.get(id) ?? []),
+      file_exists: false,
+    }),
+    trackWaveform: async (id) => {
+      const t = track(id);
+      return t.analyzed_at ? demoWaveform(id, t.duration_sec ?? 300) : null;
+    },
+    updateTrack: async (t) => {
+      const i = db.tracks.findIndex((x) => x.id === t.id);
+      db.tracks[i] = { ...db.tracks[i], ...t, path: db.tracks[i].path };
+      return structuredClone(db.tracks[i]);
+    },
+    setCues: async (trackId, cues) => {
+      const stored = cues.map((c) => ({ ...c, track_id: trackId, id: c.id || nextCue++ }));
+      db.cues.set(trackId, stored);
+      return structuredClone(stored);
+    },
+    setBeatMarkers: async (trackId, markers) => {
+      db.grids.set(trackId, structuredClone(markers));
+    },
+    deleteTracks: async (ids) => {
+      db.tracks = db.tracks.filter((t) => !ids.includes(t.id));
+      for (const [k, v] of db.members)
+        db.members.set(
+          k,
+          v.filter((t) => !ids.includes(t)),
+        );
+    },
+    defaultMixxxPath: async () => '/home/dj/.mixxx/mixxxdb.sqlite',
+    importPreview: async (_format, path) => {
+      await sleep(400);
+      return {
+        source: path,
+        summary: {
+          tracks: 142,
+          missing_files: 3,
+          hot_cues: 380,
+          cues: 512,
+          beatgrids: 139,
+          playlists: 12,
+          crates: 4,
+          folders: 0,
+        },
+        warnings: [
+          { kind: 'missing_file', detail: '/home/dj/Music/old/Gone.mp3' },
+          { kind: 'unsupported_cue', detail: 'Track One: hot cue 13 stored as memory cue' },
+        ],
+      };
+    },
+    importApply: async () => {
+      await sleep(400);
+      return {
+        summary: {
+          tracks: 142,
+          missing_files: 3,
+          hot_cues: 380,
+          cues: 512,
+          beatgrids: 139,
+          playlists: 12,
+          crates: 4,
+          folders: 0,
+        },
+        tracks_added: 0,
+        tracks_updated: 0,
+        nodes_created: 0,
+        nodes_updated: 0,
+      };
+    },
+    exportPreview: async (o) => {
+      await sleep(200);
+      const n = o.selection.length ? 24 : db.tracks.length;
+      return {
+        summary: {
+          tracks: n,
+          playlists: Math.max(1, o.selection.length),
+          folders: 0,
+          cues: n * 4,
+          hot_cues: n * 3,
+          beatgrids: n,
+          missing_files: 0,
+          files_to_copy: o.copy_files ? n : 0,
+          files_up_to_date: 0,
+          bytes_to_copy: o.copy_files ? n * 12_000_000 : 0,
+        },
+        warnings: o.volume
+          ? []
+          : [
+              {
+                kind: 'unmappable_path',
+                detail: '/home/dj/Music/a.mp3 cannot be expressed on Windows – skipped',
+              },
+            ],
+        outputs: [`${o.out_dir}/OpenCrate/traktor.nml`, `${o.out_dir}/OpenCrate/LIESMICH.txt`],
+      };
+    },
+    exportRun: async (o) => {
+      cancelled = false;
+      const total = o.copy_files ? 24 : 0;
+      for (let i = 0; i < total && !cancelled; i++) {
+        exportListeners.forEach((cb) =>
+          cb({
+            file_index: i,
+            file_count: total,
+            bytes_done: i * 12e6,
+            bytes_total: total * 12e6,
+            current: db.tracks[i].path,
+          }),
+        );
+        await sleep(120);
+      }
+      return {
+        files_copied: cancelled ? 0 : total,
+        files_up_to_date: 0,
+        bytes_copied: total * 12e6,
+        files_written: [`${o.out_dir}/OpenCrate/traktor.nml`],
+        warnings: [],
+        cancelled,
+      };
+    },
+    analyzeTracks: async (req) => {
+      cancelled = false;
+      let done = 0;
+      for (const id of req.tracks) {
+        if (cancelled) break;
+        await sleep(150);
+        const t = track(id);
+        t.analyzed_at = 1_732_000_000;
+        if (!t.bpm_locked && (req.overwrite || t.bpm === null)) t.bpm = 124;
+        if (req.overwrite || t.key === null) t.key = 21;
+        done++;
+        analysisListeners.forEach((cb) =>
+          cb({ done, total: req.tracks.length, path: t.path, error: null }),
+        );
+      }
+      return {
+        analyzed: done,
+        bpm_set: done,
+        key_set: done,
+        skipped_locked: 0,
+        failed: [],
+        cancelled,
+      };
+    },
+    cancelJob: async () => {
+      cancelled = true;
+    },
+    onAnalysisProgress: async (cb) => {
+      analysisListeners.add(cb);
+      return () => analysisListeners.delete(cb);
+    },
+    onExportProgress: async (cb) => {
+      exportListeners.add(cb);
+      return () => exportListeners.delete(cb);
+    },
+    audioUrl: () => null,
+    pickFile: async () => '/home/dj/.mixxx/mixxxdb.sqlite',
+    pickFolder: async () => '/media/dj/STICK',
+  };
+}

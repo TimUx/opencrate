@@ -1,0 +1,363 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Application state (Svelte 5 runes). Components read from `app` and call its methods; all
+// backend access goes through `api`.
+import { api } from './api';
+import { harmonicMatches, type KeyNotation } from './format';
+import type {
+  BeatMarker,
+  BackendChoice,
+  Cue,
+  LibraryStats,
+  Node,
+  NodeId,
+  NodeKind,
+  Track,
+  TrackDetail,
+  TrackId,
+  WaveformData,
+} from './types';
+
+export type View = 'library' | 'import' | 'export' | 'analyze' | 'settings';
+
+export type ColumnId =
+  | 'index'
+  | 'color'
+  | 'title'
+  | 'artist'
+  | 'album'
+  | 'genre'
+  | 'bpm'
+  | 'key'
+  | 'duration'
+  | 'rating'
+  | 'year'
+  | 'date_added'
+  | 'status';
+
+export const ALL_COLUMNS: ColumnId[] = [
+  'index',
+  'color',
+  'title',
+  'artist',
+  'album',
+  'genre',
+  'bpm',
+  'key',
+  'duration',
+  'rating',
+  'year',
+  'date_added',
+  'status',
+];
+
+export interface Settings {
+  keyNotation: KeyNotation;
+  bpmMin: number;
+  bpmMax: number;
+  backend: BackendChoice;
+  columns: ColumnId[];
+}
+
+const SETTINGS_KEY = 'opencrate.settings';
+
+function loadSettings(): Settings {
+  const defaults: Settings = {
+    keyNotation: 'camelot',
+    bpmMin: 85,
+    bpmMax: 175,
+    backend: 'auto',
+    columns: ['index', 'color', 'title', 'artist', 'bpm', 'key', 'duration', 'rating', 'status'],
+  };
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) return { ...defaults, ...JSON.parse(raw) };
+  } catch {
+    // storage unavailable – defaults
+  }
+  return defaults;
+}
+
+export interface Toast {
+  id: number;
+  text: string;
+  kind: 'info' | 'error';
+}
+
+class AppState {
+  view = $state<View>('library');
+  tracks = $state<Track[]>([]);
+  nodes = $state<Node[]>([]);
+  stats = $state<LibraryStats | null>(null);
+  /** `null` = whole collection */
+  selectedNode = $state<NodeId | null>(null);
+  nodeTrackIds = $state<TrackId[]>([]);
+  /** Selected rows as positions in `baseRows` (unique also for duplicates in a playlist). */
+  selection = $state<number[]>([]);
+  /** Bumped to ask the player to start playback of `current` (double-click, Enter). */
+  playRequest = $state(0);
+  /** Track loaded into the panel. */
+  current = $state<TrackDetail | null>(null);
+  waveform = $state<WaveformData | null>(null);
+  search = $state('');
+  bpmFilter = $state<[number | null, number | null]>([null, null]);
+  keyFilter = $state<number | null>(null);
+  harmonic = $state(false);
+  sort = $state<{ column: ColumnId; dir: 1 | -1 } | null>(null);
+  settings = $state<Settings>(loadSettings());
+  metaOpen = $state(false);
+  toasts = $state<Toast[]>([]);
+  busy = $state(false);
+  /** Tracks handed to the analysis view from the table's context menu. */
+  analyzeQueue = $state<{ ids: TrackId[]; overwrite: boolean } | null>(null);
+  /** Preselected lists for the export view ("Export this playlist"). */
+  exportSelection = $state<NodeId[]>([]);
+
+  trackIndex = $derived(new Map(this.tracks.map((t) => [t.id, t])));
+
+  selectedIds = $derived(
+    this.selection
+      .map((p) => this.baseRows[p]?.t.id)
+      .filter((id): id is TrackId => id !== undefined),
+  );
+
+  currentNode = $derived(this.nodes.find((n) => n.id === this.selectedNode) ?? null);
+
+  /** Base rows: collection or the selected list, in list order. Duplicates in playlists are
+   *  kept; `pos` is the position within the list. */
+  baseRows = $derived.by(() => {
+    if (this.selectedNode === null) return this.tracks.map((t, pos) => ({ t, pos }));
+    return this.nodeTrackIds
+      .map((id, pos) => ({ t: this.trackIndex.get(id), pos }))
+      .filter((r): r is { t: Track; pos: number } => r.t !== undefined);
+  });
+
+  rows = $derived.by(() => {
+    const words = this.search.toLowerCase().split(/\s+/).filter(Boolean);
+    const [lo, hi] = this.bpmFilter;
+    const keys =
+      this.keyFilter === null
+        ? null
+        : new Set(this.harmonic ? harmonicMatches(this.keyFilter) : [this.keyFilter]);
+    let rows = this.baseRows.filter(({ t }) => {
+      if (lo !== null && (t.bpm ?? 0) < lo) return false;
+      if (hi !== null && (t.bpm ?? Infinity) > hi) return false;
+      if (keys && (t.key === null || !keys.has(t.key))) return false;
+      if (!words.length) return true;
+      const hay =
+        `${t.title} ${t.artist} ${t.album} ${t.genre} ${t.comment} ${t.path}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+    if (this.sort) {
+      const { column, dir } = this.sort;
+      const val = (r: { t: Track; pos: number }): string | number => {
+        const t = r.t;
+        switch (column) {
+          case 'index':
+            return r.pos;
+          case 'bpm':
+            return t.bpm ?? -1;
+          case 'key':
+            return t.key ?? -1;
+          case 'duration':
+            return t.duration_sec ?? -1;
+          case 'rating':
+            return t.rating;
+          case 'year':
+            return t.year ?? -1;
+          case 'date_added':
+            return t.date_added;
+          case 'color':
+            return t.color ?? -1;
+          case 'status':
+            return (t.missing ? 2 : 0) + (t.analyzed_at ? 0 : 1);
+          default:
+            return (t[column] ?? '').toString().toLowerCase();
+        }
+      };
+      rows = [...rows].sort((a, b) => {
+        const x = val(a);
+        const y = val(b);
+        return (x < y ? -1 : x > y ? 1 : 0) * dir;
+      });
+    }
+    return rows;
+  });
+
+  saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch {
+      // ignore
+    }
+  }
+
+  toast(text: string, kind: Toast['kind'] = 'info') {
+    const id = Date.now() + Math.random();
+    this.toasts.push({ id, text, kind });
+    setTimeout(
+      () => (this.toasts = this.toasts.filter((t) => t.id !== id)),
+      kind === 'error' ? 8000 : 4000,
+    );
+  }
+
+  /** Runs a backend call and shows errors as toast. */
+  async guard<T>(f: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await f();
+    } catch (e) {
+      this.toast(String(e), 'error');
+      return undefined;
+    }
+  }
+
+  async loadAll() {
+    await this.guard(async () => {
+      const [tracks, nodes, stats] = await Promise.all([
+        api.listTracks(),
+        api.listNodes(),
+        api.libraryStats(),
+      ]);
+      this.tracks = tracks;
+      this.nodes = nodes;
+      this.stats = stats;
+      if (this.selectedNode !== null && !nodes.some((n) => n.id === this.selectedNode)) {
+        this.selectedNode = null;
+      }
+      await this.loadNodeTracks();
+    });
+  }
+
+  async refreshNodes() {
+    await this.guard(async () => {
+      this.nodes = await api.listNodes();
+      this.stats = await api.libraryStats();
+    });
+  }
+
+  async loadNodeTracks() {
+    const node = this.currentNode;
+    this.nodeTrackIds =
+      node && node.kind !== 'folder' ? await api.nodeTracks(node.id) : this.folderTracks(node);
+  }
+
+  /** A folder shows the tracks of all lists inside it (loaded lazily). */
+  private folderTracks(node: Node | null): TrackId[] {
+    if (!node) return [];
+    void this.loadFolderTracks(node.id);
+    return [];
+  }
+
+  private async loadFolderTracks(folder: NodeId) {
+    const lists: Node[] = [];
+    const walk = (parent: NodeId) =>
+      this.nodes
+        .filter((n) => n.parent_id === parent)
+        .forEach((n) => (n.kind === 'folder' ? walk(n.id) : lists.push(n)));
+    walk(folder);
+    // Local scratch set, never exposed as state.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
+    const seen = new Set<TrackId>();
+    const out: TrackId[] = [];
+    for (const l of lists) {
+      for (const id of await api.nodeTracks(l.id)) {
+        if (!seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+    if (this.selectedNode === folder) this.nodeTrackIds = out;
+  }
+
+  async selectNode(id: NodeId | null) {
+    this.selectedNode = id;
+    this.view = 'library';
+    this.selection = [];
+    this.sort = id === null ? this.sort : null;
+    await this.guard(() => this.loadNodeTracks());
+  }
+
+  async loadTrack(id: TrackId) {
+    await this.guard(async () => {
+      const [detail, waveform] = await Promise.all([api.trackDetail(id), api.trackWaveform(id)]);
+      this.current = detail;
+      this.waveform = waveform;
+    });
+  }
+
+  private replaceTrack(t: Track) {
+    const i = this.tracks.findIndex((x) => x.id === t.id);
+    if (i >= 0) this.tracks[i] = t;
+    if (this.current?.track.id === t.id) this.current.track = t;
+  }
+
+  async saveTrack(t: Track) {
+    const saved = await this.guard(() => api.updateTrack($state.snapshot(t)));
+    if (saved) this.replaceTrack(saved);
+  }
+
+  async saveCues(cues: Cue[]) {
+    const cur = this.current;
+    if (!cur) return;
+    const saved = await this.guard(() => api.setCues(cur.track.id, $state.snapshot(cues)));
+    if (saved) cur.cues = saved;
+  }
+
+  async saveGrid(markers: BeatMarker[], bpm: number | null) {
+    const cur = this.current;
+    if (!cur) return;
+    await this.guard(async () => {
+      await api.setBeatMarkers(cur.track.id, $state.snapshot(markers));
+      cur.beat_markers = markers;
+      if (bpm !== cur.track.bpm) {
+        const saved = await api.updateTrack({ ...$state.snapshot(cur.track), bpm });
+        this.replaceTrack(saved);
+      }
+    });
+  }
+
+  async createNode(parent: NodeId | null, name: string, kind: NodeKind) {
+    const id = await this.guard(() => api.createNode(parent, name, kind));
+    await this.refreshNodes();
+    return id;
+  }
+
+  async addToNode(id: NodeId, tracks: TrackId[]) {
+    const node = this.nodes.find((n) => n.id === id);
+    if (!node || node.kind === 'folder' || !tracks.length) return;
+    await this.guard(() => api.addTracksToNode(id, tracks));
+    if (this.selectedNode === id) await this.loadNodeTracks();
+    this.toast(`+${tracks.length} → ${node.name}`);
+  }
+
+  /** Removes the rows at the given positions from the current playlist/crate. */
+  async removeFromCurrent(positions: number[]) {
+    const node = this.currentNode;
+    if (!node || node.kind === 'folder') return;
+    const drop = new Set(positions);
+    const next = this.nodeTrackIds.filter((_, i) => !drop.has(i));
+    await this.guard(() => api.setNodeTracks(node.id, next));
+    this.nodeTrackIds = next;
+    this.selection = [];
+  }
+
+  /** Moves rows (positions) of the current playlist before position `target`. */
+  async reorderCurrent(positions: number[], target: number) {
+    const node = this.currentNode;
+    if (!node || node.kind !== 'playlist') return;
+    const moving = new Set(positions);
+    const moved = this.nodeTrackIds.filter((_, i) => moving.has(i));
+    const rest: TrackId[] = [];
+    let insertAt = 0;
+    this.nodeTrackIds.forEach((id, i) => {
+      if (i === target) insertAt = rest.length;
+      if (!moving.has(i)) rest.push(id);
+    });
+    if (target >= this.nodeTrackIds.length) insertAt = rest.length;
+    rest.splice(insertAt, 0, ...moved);
+    this.nodeTrackIds = rest;
+    await this.guard(() => api.setNodeTracks(node.id, rest));
+  }
+}
+
+export const app = new AppState();

@@ -39,3 +39,215 @@ button {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* ---- Form controls ------------------------------------------------------------------ */
+input:not([type='checkbox']):not([type='radio']):not([type='color']),
+select,
+textarea {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+input:disabled,
+select:disabled {
+  opacity: 0.5;
+}
+input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+button:not([class*='unstyled']) {
+  cursor: pointer;
+}
+.toolbar button,
+.group button,
+.actions button,
+.line button,
+.seg button,
+.view .card {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  color: var(--text);
+}
+.toolbar button:hover:not(:disabled),
+.group button:hover:not(:disabled),
+.actions button:hover:not(:disabled),
+.line button:hover:not(:disabled),
+.seg button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: #111;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 7px 16px;
+}
+button.primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+/* ---- Views (import / export / analyse / settings) ---------------------------------- */
+.view {
+  padding: 20px 28px 40px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 980px;
+}
+.view h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.view h2 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  margin: 6px 0;
+}
+.view .lead {
+  margin: 0;
+  color: var(--text-dim);
+}
+.view .formats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.view .card {
+  padding: 12px 22px;
+  font-weight: 600;
+}
+.view .card.on,
+.seg button.on {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+.view .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.view .line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.view .line input {
+  flex: 1;
+}
+.view .check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.seg {
+  display: flex;
+  gap: 0;
+}
+.seg button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.seg button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.seg button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.view .cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.view section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.view .lists {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.view .actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.view .summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+}
+.view .summary.ok {
+  border-color: #32be4466;
+}
+.view .hint,
+.view .note,
+.dim {
+  color: var(--text-dim);
+  font-size: 12px;
+  margin: 0;
+}
+.progress {
+  height: 6px;
+  background: var(--bg-elev-2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progress .bar {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.errors ul {
+  font-size: 12px;
+  color: var(--text-dim);
+  max-height: 200px;
+  overflow-y: auto;
+}

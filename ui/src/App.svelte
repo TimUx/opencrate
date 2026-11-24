@@ -1,257 +1,217 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { appInfo, computeDevices, hasBackend, type AppInfo, type DeviceInfo } from './lib/api';
-  import { i18n, setLocale, t, type MessageKey } from './lib/i18n.svelte';
+  import AnalyzeView from './components/AnalyzeView.svelte';
+  import ExportView from './components/ExportView.svelte';
+  import ImportView from './components/ImportView.svelte';
+  import MetaEditor from './components/MetaEditor.svelte';
+  import SettingsView from './components/SettingsView.svelte';
+  import Sidebar from './components/Sidebar.svelte';
+  import TrackPanel from './components/TrackPanel.svelte';
+  import TrackTable from './components/TrackTable.svelte';
+  import { api } from './lib/api';
+  import { t } from './lib/i18n.svelte';
+  import { player } from './lib/player.svelte';
+  import { app } from './lib/state.svelte';
+  import type { DeviceInfo } from './lib/types';
 
-  type View = 'library' | 'import' | 'export' | 'analyze' | 'settings';
-
-  let view = $state<View>('library');
-  let info = $state<AppInfo | null>(null);
-  let devices = $state<DeviceInfo[]>([]);
-  let search = $state('');
-
-  const nav: { id: View; label: MessageKey; icon: string }[] = [
-    { id: 'library', label: 'nav.library', icon: '♫' },
-    { id: 'import', label: 'nav.import', icon: '⇣' },
-    { id: 'export', label: 'nav.export', icon: '⇡' },
-    { id: 'analyze', label: 'nav.analyze', icon: '∿' },
-    { id: 'settings', label: 'nav.settings', icon: '⚙' },
-  ];
-
-  const columns: MessageKey[] = [
-    'col.title',
-    'col.artist',
-    'col.bpm',
-    'col.key',
-    'col.duration',
-    'col.rating',
-  ];
-
-  const bestDevice = $derived(devices[0]);
+  let panel = $state<TrackPanel>();
+  let device = $state<DeviceInfo | null>(null);
 
   onMount(async () => {
-    if (!hasBackend()) return;
-    info = await appInfo();
-    devices = await computeDevices();
+    document.documentElement.lang = document.documentElement.lang || 'en';
+    await app.loadAll();
+    const devices = (await app.guard(() => api.computeDevices())) ?? [];
+    device = devices[0] ?? null;
   });
+
+  function typing(e: KeyboardEvent): boolean {
+    const el = e.target as HTMLElement;
+    return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+  }
+
+  function beat(): number {
+    const bpm = app.current?.beat_markers[0]?.bpm ?? app.current?.track.bpm;
+    return bpm ? 60 / bpm : 0.5;
+  }
+
+  function onKey(e: KeyboardEvent) {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      app.view = 'library';
+      requestAnimationFrame(() => document.getElementById('track-search')?.focus());
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      app.metaOpen = !app.metaOpen;
+      return;
+    }
+    if (typing(e) || mod || e.altKey) return;
+    const digit = /^Digit([1-8])$/.exec(e.code);
+    if (digit && app.current) {
+      e.preventDefault();
+      const i = Number(digit[1]) - 1;
+      if (e.shiftKey) void panel?.deletePad(i);
+      else void panel?.triggerPad(i);
+      return;
+    }
+    switch (e.code) {
+      case 'Space':
+        if (!app.current) return;
+        e.preventDefault();
+        player.toggle();
+        break;
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        if (!app.current) return;
+        e.preventDefault();
+        const step = e.shiftKey ? beat() * 16 : beat() * 4;
+        player.seek(player.position + (e.code === 'ArrowLeft' ? -step : step));
+        break;
+      }
+      case 'KeyM':
+        if (app.current) void panel?.addMemoryCue();
+        break;
+    }
+  }
 </script>
 
-<div class="shell">
-  <aside class="sidebar">
-    <div class="brand">Open<span>Crate</span></div>
-    <nav>
-      {#each nav as item (item.id)}
-        <button class:active={view === item.id} onclick={() => (view = item.id)}>
-          <span class="icon" aria-hidden="true">{item.icon}</span>
-          {t(item.label)}
-        </button>
-      {/each}
-    </nav>
-    <div class="section-title">{t('nav.playlists')}</div>
-    <div class="tree-placeholder"></div>
-    <div class="lang">
-      <button class:active={i18n.locale === 'de'} onclick={() => setLocale('de')}>DE</button>
-      <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>EN</button>
-    </div>
-  </aside>
+<svelte:window onkeydown={onKey} />
+
+<div class="shell" class:meta={app.metaOpen} class:nopanel={app.view !== 'library'}>
+  <Sidebar />
 
   <main class="content">
-    <header class="toolbar">
-      <input type="search" placeholder={t('library.search')} bind:value={search} />
-    </header>
-    <div class="table">
-      <div class="thead">
-        {#each columns as col (col)}
-          <div>{t(col)}</div>
-        {/each}
-      </div>
-      <div class="empty">
-        <h2>{t('library.empty.title')}</h2>
-        <p>{t('library.empty.text')}</p>
-      </div>
-    </div>
+    {#if app.view === 'library'}
+      <TrackTable />
+    {:else if app.view === 'import'}
+      <ImportView />
+    {:else if app.view === 'export'}
+      <ExportView />
+    {:else if app.view === 'analyze'}
+      <AnalyzeView />
+    {:else}
+      <SettingsView />
+    {/if}
   </main>
 
-  <section class="track-panel">
-    <div class="waveform-placeholder">{t('panel.noTrack')}</div>
-    <div class="pads">
-      {#each Array.from({ length: 8 }, (_, i) => i) as i (i)}
-        <button class="pad" disabled>{String.fromCharCode(65 + i)}</button>
-      {/each}
-    </div>
-  </section>
+  {#if app.metaOpen}
+    <MetaEditor />
+  {/if}
+
+  {#if app.view === 'library'}
+    <TrackPanel bind:this={panel} />
+  {/if}
 
   <footer class="statusbar">
-    {#if hasBackend()}
-      <span>OpenCrate {info?.version ?? ''}</span>
-      {#if bestDevice}
-        <span title={devices.map((d) => `${d.name} (${d.backend})`).join('\n')}>
-          {t('status.compute')}: {bestDevice.name}
-          {bestDevice.backend !== 'cpu' ? `· ${bestDevice.backend}` : ''}
-        </span>
-      {/if}
-    {:else}
-      <span>{t('status.browser')}</span>
+    {#if app.stats}
+      <span
+        >{t('status.stats', {
+          tracks: app.stats.tracks,
+          analyzed: app.stats.analyzed,
+          cues: app.stats.hot_cues,
+          lists: app.stats.playlists + app.stats.crates,
+        })}</span
+      >
+      {#if app.stats.missing}<span class="warn"
+          >⚠ {t('status.missingCount', { n: app.stats.missing })}</span
+        >{/if}
     {/if}
+    <span class="spacer"></span>
+    {#if api.demo}<span>{t('status.browser')}</span>{/if}
+    {#if device}<span title={device.driver}>{t('status.compute')}: {device.name}</span>{/if}
+    <button class="metabtn" class:on={app.metaOpen} onclick={() => (app.metaOpen = !app.metaOpen)}
+      >{t('meta.title')}</button
+    >
   </footer>
+</div>
+
+<div class="toasts" aria-live="polite">
+  {#each app.toasts as toast (toast.id)}
+    <div class="toast" class:error={toast.kind === 'error'}>{toast.text}</div>
+  {/each}
 </div>
 
 <style>
   .shell {
     display: grid;
-    grid-template-columns: 240px 1fr;
-    grid-template-rows: 1fr 200px 26px;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 340px 26px;
     grid-template-areas:
       'sidebar content'
       'sidebar panel'
       'status status';
     height: 100%;
   }
-  .sidebar {
-    grid-area: sidebar;
-    background: var(--bg-elev);
-    border-right: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    padding: 12px 8px;
-    gap: 4px;
+  .shell.nopanel {
+    grid-template-rows: minmax(0, 1fr) 0 26px;
   }
-  .brand {
-    font-weight: 700;
-    font-size: 18px;
-    padding: 4px 10px 14px;
-    letter-spacing: 0.02em;
-  }
-  .brand span {
-    color: var(--accent);
-  }
-  nav {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  nav button,
-  .lang button {
-    background: none;
-    border: none;
-    text-align: left;
-    padding: 8px 10px;
-    border-radius: var(--radius);
-    cursor: pointer;
-    color: var(--text-dim);
-  }
-  nav button:hover {
-    background: var(--bg-elev-2);
-    color: var(--text);
-  }
-  nav button.active {
-    background: var(--accent-dim);
-    color: var(--text);
-  }
-  .icon {
-    display: inline-block;
-    width: 1.4em;
-    color: var(--accent);
-  }
-  .section-title {
-    margin: 16px 10px 4px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text-dim);
-  }
-  .tree-placeholder {
-    flex: 1;
-  }
-  .lang {
-    display: flex;
-    gap: 4px;
-  }
-  .lang button.active {
-    color: var(--accent);
+  .shell.meta {
+    grid-template-columns: 240px minmax(0, 1fr) 300px;
+    grid-template-areas:
+      'sidebar content meta'
+      'sidebar panel meta'
+      'status status status';
   }
   .content {
     grid-area: content;
     display: flex;
     flex-direction: column;
     min-height: 0;
-  }
-  .toolbar {
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border);
-  }
-  .toolbar input {
-    width: 320px;
-    max-width: 100%;
-    background: var(--bg-elev-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--text);
-    padding: 7px 10px;
-  }
-  .table {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .thead {
-    display: grid;
-    grid-template-columns: 3fr 2fr 70px 70px 70px 90px;
-    padding: 8px 14px;
-    font-size: 12px;
-    color: var(--text-dim);
-    border-bottom: 1px solid var(--border);
-  }
-  .empty {
-    margin: auto;
-    text-align: center;
-    color: var(--text-dim);
-    max-width: 420px;
-  }
-  .empty h2 {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .track-panel {
-    grid-area: panel;
-    background: var(--bg-elev);
-    border-top: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px 14px;
-  }
-  .waveform-placeholder {
-    flex: 1;
-    border-radius: var(--radius);
-    background: var(--bg-elev-2);
-    display: grid;
-    place-items: center;
-    color: var(--text-dim);
-  }
-  .pads {
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    gap: 6px;
-  }
-  .pad {
-    height: 34px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--bg-elev-2);
-    color: var(--text-dim);
+    min-width: 0;
   }
   .statusbar {
     grid-area: status;
     display: flex;
-    gap: 20px;
+    gap: 18px;
     align-items: center;
     padding: 0 12px;
     font-size: 12px;
     color: var(--text-dim);
     background: var(--bg-elev);
     border-top: 1px solid var(--border);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .warn {
+    color: #ffb347;
+  }
+  .metabtn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 12px;
+    padding: 2px 6px;
+  }
+  .metabtn.on {
+    color: var(--accent);
+  }
+  .toasts {
+    position: fixed;
+    right: 16px;
+    bottom: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 100;
+  }
+  .toast {
+    background: var(--bg-elev-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    max-width: 420px;
+    box-shadow: 0 6px 20px #0007;
+    font-size: 13px;
+  }
+  .toast.error {
+    border-left-color: #ff6b6b;
   }
 </style>
