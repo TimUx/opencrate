@@ -157,6 +157,8 @@ enum ExportFormat {
     M3u,
     /// New Mixxx library (mixxxdb.sqlite) for a separate Mixxx profile
     Mixxx,
+    /// Rekordbox USB export for CDJ/XDJ players (--out = stick root)
+    RekordboxUsb,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -183,6 +185,7 @@ impl From<ExportFormat> for export::ExportFormat {
             ExportFormat::Rekordbox => export::ExportFormat::Rekordbox,
             ExportFormat::M3u => export::ExportFormat::M3u,
             ExportFormat::Mixxx => export::ExportFormat::Mixxx,
+            ExportFormat::RekordboxUsb => export::ExportFormat::RekordboxUsb,
         }
     }
 }
@@ -678,7 +681,7 @@ fn export_cmd(lib: &Library, opts: &ExportOptions, dry_run: bool, json: bool) ->
         None
     } else {
         let quiet = json;
-        Some(export::execute(&plan, &mut |p| {
+        Some(export::execute_with_library(&plan, Some(lib), &mut |p| {
             if !quiet {
                 eprintln!(
                     "[{}/{}] {}",

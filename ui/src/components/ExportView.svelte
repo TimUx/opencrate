@@ -22,6 +22,7 @@
     { id: 'rekordbox', label: 'Rekordbox XML' },
     { id: 'm3u', label: 'M3U8' },
     { id: 'mixxx', label: 'Mixxx' },
+    { id: 'rekordbox_usb', label: 'Rekordbox USB (CDJ)' },
   ];
   const OS: { id: TargetOs; label: string }[] = [
     { id: 'windows', label: 'Windows' },
@@ -44,6 +45,9 @@
   let progress = $state<CopyProgress | null>(null);
   let running = $state(false);
   let unlisten: (() => void) | null = null;
+
+  // CDJs expect the audio under /Contents (the backend enforces it).
+  const musicDir = $derived(format === 'rekordbox_usb' ? 'Contents' : 'Music');
 
   const options = $derived<ExportOptions>({
     format,
@@ -175,27 +179,35 @@
           <button onclick={browse}>{t('common.browse')}</button>
         </div>
       </div>
-      <div class="field">
-        <span>{t('export.targetOs')}</span>
-        <div class="seg">
-          {#each OS as o (o.id)}
-            <button class:on={targetOs === o.id} onclick={() => setOs(o.id)}>{o.label}</button>
-          {/each}
+      {#if format === 'rekordbox_usb'}
+        <p class="note">{t('export.cdjHint')}</p>
+      {:else}
+        <div class="field">
+          <span>{t('export.targetOs')}</span>
+          <div class="seg">
+            {#each OS as o (o.id)}
+              <button class:on={targetOs === o.id} onclick={() => setOs(o.id)}>{o.label}</button>
+            {/each}
+          </div>
         </div>
-      </div>
-      <label class="field">
-        <span
-          >{targetOs === 'windows'
-            ? t('export.driveLetter')
-            : targetOs === 'mac_os'
-              ? t('export.volumeName')
-              : t('export.mountPoint')}</span
-        >
-        <input
-          bind:value={volume}
-          placeholder={targetOs === 'windows' ? 'E:' : targetOs === 'mac_os' ? 'STICK' : '/media/…'}
-        />
-      </label>
+        <label class="field">
+          <span
+            >{targetOs === 'windows'
+              ? t('export.driveLetter')
+              : targetOs === 'mac_os'
+                ? t('export.volumeName')
+                : t('export.mountPoint')}</span
+          >
+          <input
+            bind:value={volume}
+            placeholder={targetOs === 'windows'
+              ? 'E:'
+              : targetOs === 'mac_os'
+                ? 'STICK'
+                : '/media/…'}
+          />
+        </label>
+      {/if}
       <label class="check">
         <input type="checkbox" bind:checked={copy} />{t('export.copyFiles')}
       </label>
@@ -203,9 +215,9 @@
         <label class="field">
           <span>{t('export.layout')}</span>
           <select bind:value={layout}>
-            <option value="artist">Music/&lt;Artist&gt;/</option>
-            <option value="playlist">Music/&lt;Playlist&gt;/</option>
-            <option value="flat">Music/</option>
+            <option value="artist">{musicDir}/&lt;Artist&gt;/</option>
+            <option value="playlist">{musicDir}/&lt;Playlist&gt;/</option>
+            <option value="flat">{musicDir}/</option>
           </select>
         </label>
       {/if}

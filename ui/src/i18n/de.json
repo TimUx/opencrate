@@ -177,5 +177,6 @@
   "keys.search": "Suchen",
   "keys.meta": "Metadaten-Editor",
   "keys.remove": "Aus der Liste entfernen",
-  "keys.rename": "Liste umbenennen"
+  "keys.rename": "Liste umbenennen",
+  "export.cdjHint": "Die Player lesen den Stick direkt: Dateien landen in /Contents, Datenbank und Analysedaten in /PIONEER. Betriebssystem und Laufwerksbuchstabe spielen keine Rolle. FAT32 (alle Player) oder exFAT (CDJ-3000 und neuer). Ein vorhandener rekordbox-Export auf dem Stick wird nie überschrieben."
 }

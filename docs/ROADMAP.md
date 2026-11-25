@@ -101,4 +101,6 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ✅ Mixxx export: new `mixxxdb.sqlite` (schema 39) as a separate Mixxx profile, with cues, loops, intro/outro, beatgrid (BeatGrid/BeatMap), keys, ratings, colours, playlists and crates; sample rate read from the file when unknown; round-trip tests via the importer
 - ⬜ Serato (GEOB tags `Serato Markers2`, `BeatGrid`, `Autotags` in the audio files; `_Serato_` folder for crates) – writing only into copied files
 - ⬜ Engine DJ (`Engine Library/Database2/m.db`, SQLite; reference: libdjinterop)
-- ⬜ Rekordbox USB for CDJs (`export.pdb` + ANLZ files; references: rekordcrate, Crate Digger) / Device Library Plus (OneLibrary)
+- ✅ Rekordbox USB for CDJs/XDJs: `export.pdb` via rekordcrate (pinned commit), own ANLZ writer (path, beat grid, hot/memory cues with names and colours, monochrome + colour waveforms), files under `/Contents`, refuses foreign exports; checked with rekordcrate's readers
+- ⬜ Rekordbox USB: test on real players; VBR seek index (`PVBR`), colour preview (`PWV4`), artwork
+- ⬜ Device Library Plus / OneLibrary (newer players)

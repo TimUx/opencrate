@@ -300,5 +300,12 @@ fn export_commands_take_the_ui_options() {
     mixxx["volume"] = json!(null);
     mixxx["path_maps"] = json!([]);
     h.call("export_run", json!({ "options": mixxx }));
+
+    let mut cdj = options.clone();
+    cdj["format"] = json!("rekordbox_usb");
+    cdj["path_maps"] = json!([]);
+    let preview = h.call("export_preview", json!({ "options": cdj }));
+    // The fixture's files do not exist on the "stick", so nothing can be mapped.
+    assert_eq!(preview["summary"]["tracks"], 0);
     assert!(out.path().join("OpenCrate/Mixxx/mixxxdb.sqlite").is_file());
 }

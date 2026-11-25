@@ -408,8 +408,11 @@ pub async fn export_run<R: Runtime>(
 ) -> CmdResult<export::ExportReport> {
     let plan = export::plan(&state.lib(), &options).map_err(err)?;
     let cancel = state.start_job()?;
+    let path = state.path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        export::execute(&plan, &mut |p| {
+        // Own connection: formats like Rekordbox USB read stored waveforms while writing.
+        let lib = Library::open(&path)?;
+        export::execute_with_library(&plan, Some(&lib), &mut |p| {
             let _ = app.emit("export-progress", p);
             !cancel.load(Ordering::Relaxed)
         })

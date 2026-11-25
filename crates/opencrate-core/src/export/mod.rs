@@ -12,12 +12,14 @@
 //! OpenCrate never writes into another application's library: the export is always a new file
 //! in `<out>/<export_dir>/`.
 
+mod anlz;
 mod copy;
 pub mod m3u;
 pub mod mixxx;
 pub mod paths;
 mod readme;
 pub mod rekordbox;
+pub mod rekordbox_usb;
 pub mod traktor;
 mod xml;
 
@@ -44,6 +46,8 @@ pub enum ExportFormat {
     M3u,
     /// A new Mixxx library (`mixxxdb.sqlite`) for a separate Mixxx profile.
     Mixxx,
+    /// Rekordbox device export for CDJ/XDJ players (`PIONEER/` + `Contents/` on the stick).
+    RekordboxUsb,
 }
 
 impl ExportFormat {
@@ -54,6 +58,7 @@ impl ExportFormat {
             ExportFormat::Rekordbox => "Rekordbox",
             ExportFormat::M3u => "M3U",
             ExportFormat::Mixxx => "Mixxx",
+            ExportFormat::RekordboxUsb => "Rekordbox USB (CDJ/XDJ)",
         }
     }
 }
@@ -220,8 +225,19 @@ pub fn normalize_volume(os: TargetOs, volume: &str) -> Result<String> {
 /// Builds the export plan (reads only; nothing is written).
 pub fn plan(lib: &Library, opts: &ExportOptions) -> Result<ExportPlan> {
     let mut opts = opts.clone();
+    if opts.format == ExportFormat::RekordboxUsb {
+        // The players address files relative to the stick root (`/Contents/…`), independent of
+        // any computer's OS.
+        rekordbox_usb::check_target(&opts.out_dir)?;
+        opts.target_os = TargetOs::Linux;
+        opts.volume = Some(String::new());
+        opts.music_dir = rekordbox_usb::CONTENTS_DIR.into();
+    }
     let os = opts.target_os;
     opts.volume = match (&opts.volume, os) {
+        (Some(v), TargetOs::Linux) if v.is_empty() && opts.format == ExportFormat::RekordboxUsb => {
+            Some(String::new())
+        }
         (Some(v), _) => Some(normalize_volume(os, v)?),
         // macOS: the stick's mount folder name is normally its volume name.
         (None, TargetOs::MacOs) if opts.copy_files.is_some() => opts
@@ -295,7 +311,12 @@ pub fn plan(lib: &Library, opts: &ExportOptions) -> Result<ExportPlan> {
                 copies.push(FileCopy::new(PathBuf::from(&track.path), dest));
                 TargetPath::new(os, opts.volume.clone().unwrap_or_default(), dirs, file)
             }
-            None => match map_path(os, &track.path, &maps) {
+            None => match map_path(
+                os,
+                &track.path,
+                &maps,
+                opts.format != ExportFormat::RekordboxUsb,
+            ) {
                 Some(t) => t,
                 None => {
                     warnings.push(Warning::new(
@@ -354,6 +375,16 @@ pub fn plan(lib: &Library, opts: &ExportOptions) -> Result<ExportPlan> {
 /// `false` cancels the export before the next file (nothing is written then).
 pub fn execute(
     plan: &ExportPlan,
+    progress: &mut dyn FnMut(&Progress) -> bool,
+) -> Result<ExportReport> {
+    execute_with_library(plan, None, progress)
+}
+
+/// Like [`execute`]; formats that need more data from the library (Rekordbox USB: stored
+/// waveforms) read it from `lib`.
+pub fn execute_with_library(
+    plan: &ExportPlan,
+    lib: Option<&Library>,
     progress: &mut dyn FnMut(&Progress) -> bool,
 ) -> Result<ExportReport> {
     let opts = &plan.options;
@@ -420,6 +451,13 @@ pub fn execute(
             tmp.persist(&path).map_err(|e| Error::Io(e.error))?;
             report.files_written.push(path);
         }
+        ExportFormat::RekordboxUsb => {
+            let warnings = rekordbox_usb::write(&plan.set, lib, &opts.out_dir, now)?;
+            report.warnings.extend(warnings);
+            report
+                .files_written
+                .push(opts.out_dir.join("PIONEER/rekordbox/export.pdb"));
+        }
     }
     for (name, text) in readme::texts(plan, now) {
         let path = dir.join(name);
@@ -444,6 +482,10 @@ fn output_files(opts: &ExportOptions, set: &ExportSet) -> Vec<PathBuf> {
         ExportFormat::Traktor => vec![dir.join(traktor::FILE_NAME)],
         ExportFormat::Rekordbox => vec![dir.join(rekordbox::FILE_NAME)],
         ExportFormat::Mixxx => vec![dir.join(mixxx::DIR_NAME).join(mixxx::FILE_NAME)],
+        ExportFormat::RekordboxUsb => vec![
+            opts.out_dir.join("PIONEER/rekordbox/export.pdb"),
+            opts.out_dir.join("PIONEER/USBANLZ"),
+        ],
         ExportFormat::M3u => m3u::playlist_files(set, &m3u_options(opts))
             .into_iter()
             .map(|f| {
@@ -626,7 +668,9 @@ fn effective_maps(opts: &ExportOptions) -> Vec<PathMap> {
     maps
 }
 
-fn map_path(os: TargetOs, path: &str, maps: &[PathMap]) -> Option<TargetPath> {
+/// `fallback`: paths that match no map are taken as they are (when valid on `os`). Off for
+/// device exports, where only files on the stick itself are reachable.
+fn map_path(os: TargetOs, path: &str, maps: &[PathMap], fallback: bool) -> Option<TargetPath> {
     let norm = path.replace('\\', "/");
     for m in maps {
         let from = m.from.replace('\\', "/");
@@ -645,7 +689,11 @@ fn map_path(os: TargetOs, path: &str, maps: &[PathMap]) -> Option<TargetPath> {
         );
         return TargetPath::parse(os, &joined);
     }
-    TargetPath::parse(os, path)
+    if fallback {
+        TargetPath::parse(os, path)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -678,20 +726,22 @@ mod tests {
         ];
         let w = TargetOs::Windows;
         assert_eq!(
-            map_path(w, "/media/dj/STICK/House/a.mp3", &maps)
+            map_path(w, "/media/dj/STICK/House/a.mp3", &maps, true)
                 .unwrap()
                 .slashed(),
             "E:/House/a.mp3"
         );
         assert_eq!(
-            map_path(w, "/home/dj/Music/b.mp3", &maps)
+            map_path(w, "/home/dj/Music/b.mp3", &maps, true)
                 .unwrap()
                 .slashed(),
             "D:/Music/b.mp3"
         );
-        assert!(map_path(w, "/media/dj/STICK2/a.mp3", &maps).is_none());
+        assert!(map_path(w, "/media/dj/STICK2/a.mp3", &maps, true).is_none());
         assert_eq!(
-            map_path(w, "C:/Music/c.mp3", &maps).unwrap().slashed(),
+            map_path(w, "C:/Music/c.mp3", &maps, true)
+                .unwrap()
+                .slashed(),
             "C:/Music/c.mp3"
         );
     }

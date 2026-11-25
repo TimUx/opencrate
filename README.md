@@ -19,6 +19,7 @@ import them into **Traktor Pro 4** on a friend's computer.
 | Traktor NML | ✔ | ✔ |
 | Rekordbox XML | ✔ | ✔ |
 | M3U / M3U8 | ✔ | ✔ |
+| Rekordbox USB (CDJ/XDJ: `export.pdb` + ANLZ) | – | ✔ (not yet tested on players) |
 
 Details on every format: [docs/FORMATS.md](docs/FORMATS.md).
 

@@ -162,6 +162,48 @@ literal), `Kind` from the extension, times with 3 decimals (as rekordbox writes 
 marker with `Battito`, `POSITION_MARK Num` slot or −1 with `Red Green Blue` on pads only (memory-cue
 colours are lost). Playlists use `KeyType="0"` (TrackID).
 
+## Rekordbox USB (CDJ/XDJ device export)
+
+Implementation: [`export/rekordbox_usb.rs`](../crates/opencrate-core/src/export/rekordbox_usb.rs)
+and [`export/anlz.rs`](../crates/opencrate-core/src/export/anlz.rs). Sources:
+- Deep Symmetry, "Rekordbox Export Structure Analysis" (djl-analysis.deepsymmetry.org), and the
+  crate-digger Kaitai specs;
+- rekordcrate (writer and test reader);
+- python-prodj-link `usbanlz.py`;
+- the real rekordbox exports in rekordcrate's test data.
+
+- **Stick layout:** audio in `/Contents/…`, the database in `PIONEER/rekordbox/export.pdb`,
+  analysis files in `PIONEER/USBANLZ/P###/########/ANLZ0000.DAT|.EXT`. The folder is derived from
+  the device path (rekordcrate `anlz_folder`), which is also stored as the track's `analyze_path`.
+- **`export.pdb`** is written with [rekordcrate](https://github.com/Holzhaus/rekordcrate) (MPL-2.0),
+  pinned to commit `82a6077`, because the writer is not on crates.io yet. Per track it writes
+  title, artist, album, genre, key (classic text), comment, BPM, bitrate, sample rate, length,
+  size, track number, year, rating, colour (nearest of the 8 rekordbox colours), file type and
+  date added. Folders and playlists are kept; crates become playlists.
+- **ANLZ files** (written by OpenCrate, big-endian sections):
+
+  | File | Section | Content |
+  |---|---|---|
+  | DAT | `PPTH` | device path (UTF-16BE + NUL) |
+  | DAT | `PVBR` | 401 × u32; zeros, last = file size for MP3 (as rekordbox does for CBR). A real VBR seek index is **not** computed yet |
+  | DAT | `PQTZ` | one entry per beat: bar position, centi-BPM, ms |
+  | DAT | `PWAV` / `PWV2` | monochrome previews: 400 columns (height 0–31 + "whiteness" 0–7) / 100 columns (0–15) |
+  | DAT+EXT | `PCOB` | hot cues (`hot_cue` 1–8) / memory cues: `PCPT` entries of 56 bytes, constant `0x00010000`, prev/next order, type 1 point / 2 loop, ms, loop end (`0xFFFFFFFF` without loop) |
+  | EXT | `PWV3` | monochrome detail, 150 points/s |
+  | EXT | `PCO2` | `PCP2` entries with name (UTF-16BE, length 0 when empty), memory cue colour (1–8), hot cue palette index (1–62) + RGB |
+  | EXT | `PWV5` | colour detail, 2 bytes/point: red = bass, green = mids, blue = treble (3 bits each), height 5 bits |
+
+  Not written: `PWV4` (colour preview), `PQT2`, `PSSI` (phrases), artwork. Players then show the
+  monochrome preview.
+- **Cue mapping:**
+  - Memory cues, loops without a pad and the load cue become memory cues.
+  - Hot cues and loops on pads 1–8 stay hot cues.
+  - Fade markers are dropped, since the players have no equivalent.
+- **Safety:** if `PIONEER/rekordbox` exists without OpenCrate's marker
+  (`PIONEER/rekordbox/OPENCRATE.txt`), the export is refused. Its own earlier export is replaced.
+- **Unverified:** behaviour on real players. The structure is checked with rekordcrate's readers,
+  not on hardware.
+
 ## M3U / M3U8
 
 Implementation: [`import/m3u.rs`](../crates/opencrate-core/src/import/m3u.rs).

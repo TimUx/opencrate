@@ -29,6 +29,9 @@ percent-encoding = "2"
 quick-xml = "0.38"
 symphonia = { version = "0.6", features = ["all"] }
 rustfft = "6"
+# Rekordbox device export (export.pdb writer). MPL-2.0. The writer is not released on crates.io
+# yet, so it is pinned to a reviewed commit of the main branch.
+rekordcrate = { git = "https://github.com/Holzhaus/rekordcrate", rev = "82a6077bda95b072186aa551af27e2135217a30d", default-features = false }
 rayon = "1"
 wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
 

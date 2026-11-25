@@ -174,6 +174,29 @@ fn render(plan: &ExportPlan, now: i64, lang: Lang) -> String {
                 )
             };
         }
+        ExportFormat::RekordboxUsb => {
+            t += &if de {
+                "So nutzt du den Stick an Pioneer/AlphaTheta-Playern (CDJ/XDJ):\n\
+                 1. Stick in den Player stecken und als Quelle USB wählen.\n\
+                 2. Unter „Playlist“ erscheinen die Playlists, unter „Track“ alle Titel – mit\n   \
+                    Hot-Cues, Memory-Cues, Loops, Beatgrid und Wellenform.\n\n\
+                 Der Stick muss FAT32 (alle Player) oder exFAT (CDJ-3000 und neuer) formatiert sein.\n\
+                 Die Audiodateien liegen in /Contents, die Analysedaten in /PIONEER.\n\
+                 Hinweis: Die Datei wurde von OpenCrate geschrieben, nicht von rekordbox. Bitte vor\n\
+                 einem Auftritt einmal am Player testen.\n"
+                    .to_string()
+            } else {
+                "How to use the stick on Pioneer/AlphaTheta players (CDJ/XDJ):\n\
+                 1. Plug the stick into the player and select USB as source.\n\
+                 2. Playlists are under \"Playlist\", all tracks under \"Track\" – with hot cues,\n   \
+                    memory cues, loops, beatgrid and waveform.\n\n\
+                 The stick must be FAT32 (all players) or exFAT (CDJ-3000 and newer).\n\
+                 Audio files are in /Contents, the analysis data in /PIONEER.\n\
+                 Note: this export was written by OpenCrate, not by rekordbox. Please test it on a\n\
+                 player once before a gig.\n"
+                    .to_string()
+            };
+        }
         ExportFormat::Mixxx => {
             let dir = target_location(plan, mixxx::DIR_NAME);
             let cmd = match o.target_os {

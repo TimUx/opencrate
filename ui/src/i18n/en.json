@@ -177,5 +177,6 @@
   "keys.search": "Search",
   "keys.meta": "Metadata editor",
   "keys.remove": "Remove from list",
-  "keys.rename": "Rename list"
+  "keys.rename": "Rename list",
+  "export.cdjHint": "Players read the stick directly: files go to /Contents, the database and analysis files to /PIONEER. Target OS and drive letter do not matter. Use FAT32 (all players) or exFAT (CDJ-3000 and newer). An existing rekordbox export on the stick is never overwritten."
 }
