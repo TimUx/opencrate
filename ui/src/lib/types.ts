@@ -141,7 +141,8 @@ export interface ImportReport {
   nodes_updated: number;
 }
 
-export type ExportFormat = 'traktor' | 'rekordbox' | 'rekordbox_usb' | 'm3u' | 'mixxx' | 'serato';
+export type ExportFormat =
+  'traktor' | 'rekordbox' | 'rekordbox_usb' | 'm3u' | 'mixxx' | 'serato' | 'engine_dj';
 export type TargetOs = 'windows' | 'mac_os' | 'linux';
 export type CopyLayout = 'artist' | 'playlist' | 'flat';
 

@@ -34,6 +34,8 @@ rustfft = "6"
 rekordcrate = { git = "https://github.com/Holzhaus/rekordcrate", rev = "82a6077bda95b072186aa551af27e2135217a30d", default-features = false }
 # Tag writing for the Serato export (cues/beatgrid live in the audio files). MIT OR Apache-2.0.
 lofty = "0.25.5"
+# zlib for Engine DJ performance data (already used by lofty). MIT OR Apache-2.0.
+flate2 = "1"
 rayon = "1"
 wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
 

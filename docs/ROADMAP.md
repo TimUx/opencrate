@@ -101,7 +101,8 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ✅ Mixxx export: new `mixxxdb.sqlite` (schema 39) as a separate Mixxx profile, with cues, loops, intro/outro, beatgrid (BeatGrid/BeatMap), keys, ratings, colours, playlists and crates; sample rate read from the file when unknown; round-trip tests via the importer
 - ✅ Serato export: `Serato Markers2`, `Serato Markers_` and `Serato BeatGrid` in MP3/AIFF (GEOB), M4A (freeform atoms) and FLAC (Vorbis comments) via lofty; `_Serato_/database V2` and crates (folders as sub-crates) on the drive; tags only in copies unless the originals are explicitly allowed; MP3 timing offset; refuses foreign `_Serato_` folders
 - ⬜ Serato: test in Serato DJ; `Serato Overview` waveform and `Autotags` (BPM/gain); Ogg Vorbis
-- ⬜ Engine DJ (`Engine Library/Database2/m.db`, SQLite; reference: libdjinterop)
+- ✅ Engine DJ export: new `Engine Library/Database2/m.db`, schema 3.0.2 (Engine DJ 4.5/5.x) generated from libdjinterop and checked against real empty databases; tracks, performance data (beat grid, 8 hot cues, 8 loops, main cue, overview waveform), nested playlists; refuses foreign Engine libraries
+- ⬜ Engine DJ: test on players; older schemas (2.x for firmware before 4.1); album art; MP3 offset check
 - ✅ Rekordbox USB for CDJs/XDJs: `export.pdb` via rekordcrate (pinned commit), own ANLZ writer (path, beat grid, hot/memory cues with names and colours, monochrome + colour waveforms), files under `/Contents`, refuses foreign exports; checked with rekordcrate's readers
 - ⬜ Rekordbox USB: test on real players; VBR seek index (`PVBR`), colour preview (`PWV4`), artwork
 - ⬜ Device Library Plus / OneLibrary (newer players)

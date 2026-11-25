@@ -33,7 +33,7 @@ use super::{ExportSet, ExportTrack};
 use crate::beatgrid;
 use crate::import::{ImportedNode, Warning, WarningKind};
 use crate::key::KeyNotation;
-use crate::model::{BeatMarker, Cue, CueKind, HOT_CUE_SLOTS, NodeKind};
+use crate::model::{BeatMarker, Cue, NodeKind};
 use crate::{Error, Result};
 
 pub const DIR_NAME: &str = "_Serato_";
@@ -42,9 +42,6 @@ pub const CRATES_DIR: &str = "_Serato_/Subcrates";
 /// Lists the crate files OpenCrate wrote, so a later export can replace exactly those.
 pub const MARKER: &str = "_Serato_/OPENCRATE.txt";
 const MARKER_HEADER: &str = "Written by OpenCrate";
-
-/// Serato DJ Pro has 8 cue pads and 8 saved loops.
-const LOOP_SLOTS: u8 = 8;
 
 /// Refuses to touch a Serato library on the drive that OpenCrate did not create.
 pub fn check_target(root: &Path) -> Result<()> {
@@ -369,95 +366,30 @@ fn split_cues(cues: &[Cue], shift_ms: f64) -> (Vec<SCue>, Vec<SLoop>) {
             .round()
             .clamp(0.0, f64::from(u32::MAX)) as u32
     };
-    let mut hot: Vec<SCue> = Vec::new();
-    let mut loops: Vec<SLoop> = Vec::new();
-    let mut used = [false; HOT_CUE_SLOTS as usize];
-    let mut placed = vec![false; cues.len()];
-    for (i, c) in cues.iter().enumerate() {
-        if c.kind == CueKind::HotCue
-            && let Some(s) = c
-                .slot
-                .filter(|&s| s < HOT_CUE_SLOTS && !used[usize::from(s)])
-        {
-            used[usize::from(s)] = true;
-            placed[i] = true;
-            hot.push(SCue {
-                index: s,
-                ms: ms(c.start_sec),
-                color: cue_color(c.color, s),
-                label: c.label.clone(),
-            });
-        }
-    }
-    // Memory cues (and hot cues whose pad was taken) fill the free pads.
-    for (i, c) in cues.iter().enumerate() {
-        let wanted = c.kind == CueKind::Memory || (c.kind == CueKind::HotCue && !placed[i]);
-        if !wanted {
-            continue;
-        }
-        if let Some(s) = used.iter().position(|u| !u) {
-            used[s] = true;
-            let s = s as u8;
-            hot.push(SCue {
-                index: s,
-                ms: ms(c.start_sec),
-                color: cue_color(c.color, s),
-                label: c.label.clone(),
-            });
-        }
-    }
-    let mut lused = [false; LOOP_SLOTS as usize];
-    let mut ordered: Vec<&Cue> = cues
-        .iter()
-        .filter(|c| c.kind == CueKind::Loop && c.length_sec > 0.0)
+    let (hot, loops) = super::pads::assign(cues);
+    let hot = hot
+        .into_iter()
+        .map(|(index, c)| SCue {
+            index,
+            ms: ms(c.start_sec),
+            color: cue_color(c.color, index),
+            label: c.label.clone(),
+        })
         .collect();
-    ordered.sort_by_key(|c| c.slot.is_none()); // loops with a pad first keep their number
-    for c in ordered {
-        let idx = c
-            .slot
-            .filter(|&s| s < LOOP_SLOTS && !lused[usize::from(s)])
-            .map(usize::from)
-            .or_else(|| lused.iter().position(|u| !u));
-        if let Some(i) = idx {
-            lused[i] = true;
-            loops.push(SLoop {
-                index: i as u8,
-                start_ms: ms(c.start_sec),
-                end_ms: ms(c.start_sec + c.length_sec),
-                label: c.label.clone(),
-            });
-        }
-    }
-    hot.sort_by_key(|c| c.index);
-    loops.sort_by_key(|l| l.index);
+    let loops = loops
+        .into_iter()
+        .map(|(index, c)| SLoop {
+            index,
+            start_ms: ms(c.start_sec),
+            end_ms: ms(c.start_sec + c.length_sec),
+            label: c.label.clone(),
+        })
+        .collect();
     (hot, loops)
 }
 
-/// Descriptions of cues that do not fit into Serato's 8 pads / 8 loops.
 fn dropped_cues(cues: &[Cue]) -> Vec<String> {
-    let (hot, loops) = split_cues(cues, 0.0);
-    let n_hot = cues
-        .iter()
-        .filter(|c| matches!(c.kind, CueKind::HotCue | CueKind::Memory))
-        .count();
-    let n_loops = cues
-        .iter()
-        .filter(|c| c.kind == CueKind::Loop && c.length_sec > 0.0)
-        .count();
-    let mut out = Vec::new();
-    if n_hot > hot.len() {
-        out.push(format!(
-            "{} cue(s) do not fit on Serato's 8 pads",
-            n_hot - hot.len()
-        ));
-    }
-    if n_loops > loops.len() {
-        out.push(format!(
-            "{} loop(s) do not fit into Serato's 8 saved loops",
-            n_loops - loops.len()
-        ));
-    }
-    out
+    super::pads::dropped(cues, "Serato")
 }
 
 struct Content {
@@ -853,6 +785,7 @@ fn is_serato_geob(f: &Frame<'_>) -> bool {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::model::CueKind;
 
     #[test]
     fn serato32_matches_the_documented_examples() {

@@ -24,6 +24,7 @@
     { id: 'mixxx', label: 'Mixxx' },
     { id: 'rekordbox_usb', label: 'Rekordbox USB (CDJ)' },
     { id: 'serato', label: 'Serato DJ' },
+    { id: 'engine_dj', label: 'Engine DJ' },
   ];
   const OS: { id: TargetOs; label: string }[] = [
     { id: 'windows', label: 'Windows' },
@@ -186,6 +187,8 @@
         <p class="note">{t('export.cdjHint')}</p>
       {:else if format === 'serato'}
         <p class="note">{t('export.seratoHint')}</p>
+      {:else if format === 'engine_dj'}
+        <p class="note">{t('export.engineHint')}</p>
       {:else}
         <div class="field">
           <span>{t('export.targetOs')}</span>
@@ -232,10 +235,10 @@
         >
         {#if tagOriginals}<p class="note warn">{t('export.seratoOriginalsWarn')}</p>{/if}
       {/if}
-      {#if format === 'traktor' || format === 'serato'}
+      {#if format === 'traktor' || format === 'serato' || format === 'engine_dj'}
         <label class="check"
-          ><input type="checkbox" bind:checked={analysisLock} />{format === 'serato'
-            ? t('export.seratoLock')
+          ><input type="checkbox" bind:checked={analysisLock} />{format !== 'traktor'
+            ? t('export.gridLock')
             : t('export.analysisLock')}</label
         >
       {/if}

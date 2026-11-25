@@ -14,8 +14,10 @@
 
 mod anlz;
 mod copy;
+pub mod engine;
 pub mod m3u;
 pub mod mixxx;
+mod pads;
 pub mod paths;
 mod readme;
 pub mod rekordbox;
@@ -51,12 +53,17 @@ pub enum ExportFormat {
     RekordboxUsb,
     /// Serato DJ: tags in the (copied) audio files plus `_Serato_/` crates on the drive.
     Serato,
+    /// Engine DJ (Denon DJ, Numark, Rane): `Engine Library/Database2/m.db` on the drive.
+    EngineDj,
 }
 
 impl ExportFormat {
     /// Formats whose paths are relative to the root of the drive in `out_dir`.
     fn is_device(self) -> bool {
-        matches!(self, ExportFormat::RekordboxUsb | ExportFormat::Serato)
+        matches!(
+            self,
+            ExportFormat::RekordboxUsb | ExportFormat::Serato | ExportFormat::EngineDj
+        )
     }
 
     /// Human-readable program name.
@@ -68,6 +75,7 @@ impl ExportFormat {
             ExportFormat::Mixxx => "Mixxx",
             ExportFormat::RekordboxUsb => "Rekordbox USB (CDJ/XDJ)",
             ExportFormat::Serato => "Serato DJ",
+            ExportFormat::EngineDj => "Engine DJ",
         }
     }
 }
@@ -246,6 +254,12 @@ pub fn plan(lib: &Library, opts: &ExportOptions) -> Result<ExportPlan> {
         opts.target_os = TargetOs::Linux;
         opts.volume = Some(String::new());
         opts.music_dir = rekordbox_usb::CONTENTS_DIR.into();
+    }
+    if opts.format == ExportFormat::EngineDj {
+        // Engine stores paths relative to `Engine Library/` on the drive.
+        engine::check_target(&opts.out_dir)?;
+        opts.target_os = TargetOs::Linux;
+        opts.volume = Some(String::new());
     }
     if opts.format == ExportFormat::Serato {
         // Serato stores paths relative to the root of the drive that holds `_Serato_`.
@@ -515,6 +529,17 @@ pub fn execute_with_library(
                 .files_written
                 .push(opts.out_dir.join(serato::CRATES_DIR));
         }
+        ExportFormat::EngineDj => {
+            let eo = engine::EngineOptions {
+                grid_lock: opts.analysis_lock,
+                now,
+            };
+            let warnings = engine::write(&plan.set, lib, &opts.out_dir, &eo)?;
+            report.warnings.extend(warnings);
+            report
+                .files_written
+                .push(opts.out_dir.join(engine::DATABASE));
+        }
     }
     for (name, text) in readme::texts(plan, now) {
         let path = dir.join(name);
@@ -543,6 +568,7 @@ fn output_files(opts: &ExportOptions, set: &ExportSet) -> Vec<PathBuf> {
             opts.out_dir.join("PIONEER/rekordbox/export.pdb"),
             opts.out_dir.join("PIONEER/USBANLZ"),
         ],
+        ExportFormat::EngineDj => vec![opts.out_dir.join(engine::DATABASE)],
         ExportFormat::Serato => vec![
             opts.out_dir.join(serato::DATABASE),
             opts.out_dir.join(serato::CRATES_DIR),

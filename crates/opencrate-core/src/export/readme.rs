@@ -197,6 +197,28 @@ fn render(plan: &ExportPlan, now: i64, lang: Lang) -> String {
                     .to_string()
             };
         }
+        ExportFormat::EngineDj => {
+            t += if de {
+                "So nutzt du das Laufwerk mit Engine DJ:\n\
+                 1. Laufwerk an den Player (Denon DJ, Numark, Rane …) anschließen oder in Engine DJ\n   \
+                    Desktop unter „Bibliotheken“ öffnen.\n\
+                 2. Die Playlists erscheinen mit Hot-Cues, Loops, Beatgrid und Wellenform.\n\n\
+                 Die Datenbank liegt in „Engine Library/Database2/m.db“ (Schema 3.0.2 für Engine DJ\n\
+                 4.5 und 5.x). Ältere Firmware kann sie nicht lesen. Engine hat 8 Cue-Pads und 8\n\
+                 gespeicherte Loops; was nicht passt, steht in den Warnungen. Hinweis: Die Datenbank\n\
+                 wurde von OpenCrate geschrieben, nicht von Engine DJ. Bitte vor einem Auftritt\n\
+                 einmal am Player prüfen.\n"
+            } else {
+                "How to use the drive with Engine DJ:\n\
+                 1. Connect the drive to the player (Denon DJ, Numark, Rane …) or open it in Engine DJ\n   \
+                    Desktop under \"Libraries\".\n\
+                 2. The playlists appear with hot cues, loops, beatgrid and waveform.\n\n\
+                 The database is \"Engine Library/Database2/m.db\" (schema 3.0.2 for Engine DJ 4.5\n\
+                 and 5.x); older firmware cannot read it. Engine has 8 cue pads and 8 saved loops;\n\
+                 whatever does not fit is listed in the warnings. Note: this database was written by\n\
+                 OpenCrate, not by Engine DJ. Please check it on a player once before a gig.\n"
+            };
+        }
         ExportFormat::Serato => {
             let tags = o.copy_files.is_some() || o.serato_tag_originals;
             t += if de {

@@ -165,6 +165,8 @@ enum ExportFormat {
     RekordboxUsb,
     /// Serato DJ: cues/beatgrid in the copied files, crates in `_Serato_` (--out = drive root)
     Serato,
+    /// Engine DJ (Denon DJ, Numark, Rane): `Engine Library/` on the drive (--out = drive root)
+    EngineDj,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -193,6 +195,7 @@ impl From<ExportFormat> for export::ExportFormat {
             ExportFormat::Mixxx => export::ExportFormat::Mixxx,
             ExportFormat::RekordboxUsb => export::ExportFormat::RekordboxUsb,
             ExportFormat::Serato => export::ExportFormat::Serato,
+            ExportFormat::EngineDj => export::ExportFormat::EngineDj,
         }
     }
 }

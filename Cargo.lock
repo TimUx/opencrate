@@ -2853,6 +2853,7 @@ version = "0.1.0"
 dependencies = [
  "binrw",
  "dirs 6.0.0",
+ "flate2",
  "lofty",
  "percent-encoding",
  "pollster",

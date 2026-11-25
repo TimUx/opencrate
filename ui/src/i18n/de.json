@@ -180,7 +180,8 @@
   "keys.rename": "Liste umbenennen",
   "export.cdjHint": "Die Player lesen den Stick direkt: Dateien landen in /Contents, Datenbank und Analysedaten in /PIONEER. Betriebssystem und Laufwerksbuchstabe spielen keine Rolle. FAT32 (alle Player) oder exFAT (CDJ-3000 und neuer). Ein vorhandener rekordbox-Export auf dem Stick wird nie überschrieben.",
   "export.seratoHint": "Serato liest Crates aus dem Ordner _Serato_ auf dem Laufwerk, auf dem die Dateien liegen. Wähle als Ziel die Wurzel dieses Laufwerks. Cues, Loops, Trackfarbe und Beatgrid schreibt OpenCrate in die kopierten Audiodateien – deine Originale bleiben unverändert. Ein vorhandener Serato-Ordner, der nicht von OpenCrate stammt, wird nie überschrieben.",
-  "export.seratoLock": "Beatgrid in Serato sperren (BPM Lock)",
+  "export.gridLock": "Beatgrid sperren (BPM Lock)",
   "export.seratoOriginals": "Cues und Beatgrid in die Originaldateien auf dem Laufwerk schreiben",
-  "export.seratoOriginalsWarn": "Achtung: Das verändert die Tags deiner Originaldateien (ID3 wird neu geschrieben). Ohne diese Option enthält der Export nur die Crates."
+  "export.seratoOriginalsWarn": "Achtung: Das verändert die Tags deiner Originaldateien (ID3 wird neu geschrieben). Ohne diese Option enthält der Export nur die Crates.",
+  "export.engineHint": "Engine DJ liest die Datenbank „Engine Library/Database2/m.db“ auf dem Laufwerk. Wähle als Ziel die Wurzel des Laufwerks. Geschrieben wird Schema 3.0.2 für Engine DJ 4.5 und 5.x – ältere Firmware kann es nicht lesen. Ein vorhandener Engine-Library-Ordner, der nicht von OpenCrate stammt, wird nie überschrieben."
 }

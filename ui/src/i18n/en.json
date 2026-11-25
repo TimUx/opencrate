@@ -180,7 +180,8 @@
   "keys.rename": "Rename list",
   "export.cdjHint": "Players read the stick directly: files go to /Contents, the database and analysis files to /PIONEER. Target OS and drive letter do not matter. Use FAT32 (all players) or exFAT (CDJ-3000 and newer). An existing rekordbox export on the stick is never overwritten.",
   "export.seratoHint": "Serato reads crates from the _Serato_ folder on the drive that holds the files. Choose the root of that drive as target. OpenCrate writes cues, loops, track colour and beatgrid into the copied audio files – your originals stay unchanged. An existing Serato folder that OpenCrate did not create is never overwritten.",
-  "export.seratoLock": "Lock the beatgrid in Serato (BPM lock)",
+  "export.gridLock": "Lock the beatgrid (BPM lock)",
   "export.seratoOriginals": "Write cues and beatgrid into the original files on the drive",
-  "export.seratoOriginalsWarn": "Caution: this changes the tags of your original files (the ID3 tag is rewritten). Without this option the export only contains the crates."
+  "export.seratoOriginalsWarn": "Caution: this changes the tags of your original files (the ID3 tag is rewritten). Without this option the export only contains the crates.",
+  "export.engineHint": "Engine DJ reads the database \"Engine Library/Database2/m.db\" on the drive. Choose the root of the drive as target. OpenCrate writes schema 3.0.2 for Engine DJ 4.5 and 5.x – older firmware cannot read it. An existing Engine Library folder that OpenCrate did not create is never overwritten."
 }

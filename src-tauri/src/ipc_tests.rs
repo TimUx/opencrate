@@ -319,4 +319,7 @@ fn export_commands_take_the_ui_options() {
         .unwrap()
         .remove("serato_tag_originals");
     h.call("export_preview", json!({ "options": serato }));
+    serato["format"] = json!("engine_dj");
+    let preview = h.call("export_preview", json!({ "options": serato }));
+    assert_eq!(preview["summary"]["tracks"], 0);
 }
