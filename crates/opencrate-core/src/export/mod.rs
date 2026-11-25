@@ -20,6 +20,7 @@ pub mod paths;
 mod readme;
 pub mod rekordbox;
 pub mod rekordbox_usb;
+pub mod serato;
 pub mod traktor;
 mod xml;
 
@@ -48,9 +49,16 @@ pub enum ExportFormat {
     Mixxx,
     /// Rekordbox device export for CDJ/XDJ players (`PIONEER/` + `Contents/` on the stick).
     RekordboxUsb,
+    /// Serato DJ: tags in the (copied) audio files plus `_Serato_/` crates on the drive.
+    Serato,
 }
 
 impl ExportFormat {
+    /// Formats whose paths are relative to the root of the drive in `out_dir`.
+    fn is_device(self) -> bool {
+        matches!(self, ExportFormat::RekordboxUsb | ExportFormat::Serato)
+    }
+
     /// Human-readable program name.
     pub fn program(self) -> &'static str {
         match self {
@@ -59,6 +67,7 @@ impl ExportFormat {
             ExportFormat::M3u => "M3U",
             ExportFormat::Mixxx => "Mixxx",
             ExportFormat::RekordboxUsb => "Rekordbox USB (CDJ/XDJ)",
+            ExportFormat::Serato => "Serato DJ",
         }
     }
 }
@@ -113,6 +122,10 @@ pub struct ExportOptions {
     /// Added to every cue and beat position of MP3 files (milliseconds). MP3 decoders differ
     /// in how they handle encoder delay, so programs may disagree by a few dozen ms.
     pub mp3_offset_ms: f64,
+    /// Serato: also write cues/beatgrid into files that are not copied (the originals on the
+    /// drive). Off by default: OpenCrate only changes copies.
+    #[serde(default)]
+    pub serato_tag_originals: bool,
 }
 
 impl ExportOptions {
@@ -132,6 +145,7 @@ impl ExportOptions {
             volume_id: None,
             m3u_relative: None,
             mp3_offset_ms: 0.0,
+            serato_tag_originals: false,
         }
     }
 }
@@ -233,9 +247,15 @@ pub fn plan(lib: &Library, opts: &ExportOptions) -> Result<ExportPlan> {
         opts.volume = Some(String::new());
         opts.music_dir = rekordbox_usb::CONTENTS_DIR.into();
     }
+    if opts.format == ExportFormat::Serato {
+        // Serato stores paths relative to the root of the drive that holds `_Serato_`.
+        serato::check_target(&opts.out_dir)?;
+        opts.target_os = TargetOs::Linux;
+        opts.volume = Some(String::new());
+    }
     let os = opts.target_os;
     opts.volume = match (&opts.volume, os) {
-        (Some(v), TargetOs::Linux) if v.is_empty() && opts.format == ExportFormat::RekordboxUsb => {
+        (Some(v), TargetOs::Linux) if v.is_empty() && opts.format.is_device() => {
             Some(String::new())
         }
         (Some(v), _) => Some(normalize_volume(os, v)?),
@@ -311,12 +331,7 @@ pub fn plan(lib: &Library, opts: &ExportOptions) -> Result<ExportPlan> {
                 copies.push(FileCopy::new(PathBuf::from(&track.path), dest));
                 TargetPath::new(os, opts.volume.clone().unwrap_or_default(), dirs, file)
             }
-            None => match map_path(
-                os,
-                &track.path,
-                &maps,
-                opts.format != ExportFormat::RekordboxUsb,
-            ) {
+            None => match map_path(os, &track.path, &maps, !opts.format.is_device()) {
                 Some(t) => t,
                 None => {
                     warnings.push(Warning::new(
@@ -352,8 +367,28 @@ pub fn plan(lib: &Library, opts: &ExportOptions) -> Result<ExportPlan> {
         .iter()
         .filter(|w| w.kind == WarningKind::MissingFile)
         .count();
+    if opts.format == ExportFormat::Serato {
+        if opts.copy_files.is_none() && !opts.serato_tag_originals && !set.tracks.is_empty() {
+            warnings.push(Warning::new(
+                WarningKind::Skipped,
+                "Serato keeps cues and beatgrids inside the audio files: without copying (or \
+                 explicitly allowing changes to the originals) only crates are written"
+                    .to_string(),
+            ));
+        }
+        if opts.copy_files.is_none() && opts.serato_tag_originals && !set.tracks.is_empty() {
+            warnings.push(Warning::new(
+                WarningKind::Skipped,
+                format!(
+                    "Serato: cues and beatgrid will be written into the {} original files",
+                    set.tracks.len()
+                ),
+            ));
+        }
+    }
     for c in &mut copies {
-        c.check();
+        // Serato tags change the size of the copies; compare the modification time only.
+        c.check(opts.format != ExportFormat::Serato);
         if c.needed {
             summary.files_to_copy += 1;
             summary.bytes_to_copy += c.size;
@@ -458,6 +493,28 @@ pub fn execute_with_library(
                 .files_written
                 .push(opts.out_dir.join("PIONEER/rekordbox/export.pdb"));
         }
+        ExportFormat::Serato => {
+            let copying = opts.copy_files.is_some();
+            let restore = if copying {
+                plan.copies.iter().map(|c| Some(c.source.clone())).collect()
+            } else {
+                Vec::new()
+            };
+            let so = serato::SeratoOptions {
+                bpm_lock: opts.analysis_lock,
+                write_tags: copying || opts.serato_tag_originals,
+                restore_mtime_from: restore,
+                now,
+            };
+            let warnings = serato::write(&plan.set, &opts.out_dir, &so)?;
+            report.warnings.extend(warnings);
+            report
+                .files_written
+                .push(opts.out_dir.join(serato::DATABASE));
+            report
+                .files_written
+                .push(opts.out_dir.join(serato::CRATES_DIR));
+        }
     }
     for (name, text) in readme::texts(plan, now) {
         let path = dir.join(name);
@@ -486,6 +543,10 @@ fn output_files(opts: &ExportOptions, set: &ExportSet) -> Vec<PathBuf> {
             opts.out_dir.join("PIONEER/rekordbox/export.pdb"),
             opts.out_dir.join("PIONEER/USBANLZ"),
         ],
+        ExportFormat::Serato => vec![
+            opts.out_dir.join(serato::DATABASE),
+            opts.out_dir.join(serato::CRATES_DIR),
+        ],
         ExportFormat::M3u => m3u::playlist_files(set, &m3u_options(opts))
             .into_iter()
             .map(|f| {
@@ -500,7 +561,10 @@ fn output_files(opts: &ExportOptions, set: &ExportSet) -> Vec<PathBuf> {
 }
 
 /// Writes via a temporary file in the same folder, then renames it into place.
-fn write_atomic(path: &Path, f: impl FnOnce(&mut dyn Write) -> std::io::Result<()>) -> Result<()> {
+pub(crate) fn write_atomic(
+    path: &Path,
+    f: impl FnOnce(&mut dyn Write) -> std::io::Result<()>,
+) -> Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
     {

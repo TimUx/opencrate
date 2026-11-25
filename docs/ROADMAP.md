@@ -99,7 +99,8 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 ## Phase 8 – More formats 🚧
 
 - ✅ Mixxx export: new `mixxxdb.sqlite` (schema 39) as a separate Mixxx profile, with cues, loops, intro/outro, beatgrid (BeatGrid/BeatMap), keys, ratings, colours, playlists and crates; sample rate read from the file when unknown; round-trip tests via the importer
-- ⬜ Serato (GEOB tags `Serato Markers2`, `BeatGrid`, `Autotags` in the audio files; `_Serato_` folder for crates) – writing only into copied files
+- ✅ Serato export: `Serato Markers2`, `Serato Markers_` and `Serato BeatGrid` in MP3/AIFF (GEOB), M4A (freeform atoms) and FLAC (Vorbis comments) via lofty; `_Serato_/database V2` and crates (folders as sub-crates) on the drive; tags only in copies unless the originals are explicitly allowed; MP3 timing offset; refuses foreign `_Serato_` folders
+- ⬜ Serato: test in Serato DJ; `Serato Overview` waveform and `Autotags` (BPM/gain); Ogg Vorbis
 - ⬜ Engine DJ (`Engine Library/Database2/m.db`, SQLite; reference: libdjinterop)
 - ✅ Rekordbox USB for CDJs/XDJs: `export.pdb` via rekordcrate (pinned commit), own ANLZ writer (path, beat grid, hot/memory cues with names and colours, monochrome + colour waveforms), files under `/Contents`, refuses foreign exports; checked with rekordcrate's readers
 - ⬜ Rekordbox USB: test on real players; VBR seek index (`PVBR`), colour preview (`PWV4`), artwork

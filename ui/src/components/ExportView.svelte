@@ -23,6 +23,7 @@
     { id: 'm3u', label: 'M3U8' },
     { id: 'mixxx', label: 'Mixxx' },
     { id: 'rekordbox_usb', label: 'Rekordbox USB (CDJ)' },
+    { id: 'serato', label: 'Serato DJ' },
   ];
   const OS: { id: TargetOs; label: string }[] = [
     { id: 'windows', label: 'Windows' },
@@ -39,6 +40,7 @@
   let rootFolder = $state('');
   let analysisLock = $state(true);
   let mp3Offset = $state(0);
+  let tagOriginals = $state(false);
   let selection = $state<NodeId[]>(app.exportSelection);
   let preview = $state<ExportPreview | null>(null);
   let report = $state<ExportReport | null>(null);
@@ -56,7 +58,7 @@
     target_os: targetOs,
     volume: volume.trim() || null,
     copy_files: copy ? layout : null,
-    music_dir: 'Music',
+    music_dir: musicDir,
     path_maps: [],
     selection,
     root_folder: rootFolder.trim() || null,
@@ -64,6 +66,7 @@
     volume_id: null,
     m3u_relative: null,
     mp3_offset_ms: mp3Offset,
+    serato_tag_originals: format === 'serato' && !copy && tagOriginals,
   });
 
   // Refresh the preview shortly after every change.
@@ -181,6 +184,8 @@
       </div>
       {#if format === 'rekordbox_usb'}
         <p class="note">{t('export.cdjHint')}</p>
+      {:else if format === 'serato'}
+        <p class="note">{t('export.seratoHint')}</p>
       {:else}
         <div class="field">
           <span>{t('export.targetOs')}</span>
@@ -221,9 +226,17 @@
           </select>
         </label>
       {/if}
-      {#if format === 'traktor'}
+      {#if format === 'serato' && !copy}
         <label class="check"
-          ><input type="checkbox" bind:checked={analysisLock} />{t('export.analysisLock')}</label
+          ><input type="checkbox" bind:checked={tagOriginals} />{t('export.seratoOriginals')}</label
+        >
+        {#if tagOriginals}<p class="note warn">{t('export.seratoOriginalsWarn')}</p>{/if}
+      {/if}
+      {#if format === 'traktor' || format === 'serato'}
+        <label class="check"
+          ><input type="checkbox" bind:checked={analysisLock} />{format === 'serato'
+            ? t('export.seratoLock')
+            : t('export.analysisLock')}</label
         >
       {/if}
       <label class="field">

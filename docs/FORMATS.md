@@ -204,6 +204,66 @@ and [`export/anlz.rs`](../crates/opencrate-core/src/export/anlz.rs). Sources:
 - **Unverified:** behaviour on real players. The structure is checked with rekordcrate's readers,
   not on hardware.
 
+## Serato DJ (drive export)
+
+Implementation: [`export/serato.rs`](../crates/opencrate-core/src/export/serato.rs). Sources:
+- Jan Holthuis, [serato-tags](https://github.com/Holzhaus/serato-tags) (MIT): documentation and
+  sample files of the tag formats;
+- Mixxx `src/track/serato/` (reading and writing of the same tags, incl. timing offsets) and
+  `src/library/serato/` (database and crate reader).
+
+Serato keeps cues, loops, track colour, BPM lock and beatgrid **in the audio files**, and crates
+in `_Serato_/` at the root of the drive the files are on. `--out` is therefore the drive root;
+paths are stored relative to it (`Music/Artist/track.mp3`, `/` as separator).
+
+- **Files:** tags are written only into the copies (`--copy-files`). Without copying, only crates
+  and `database V2` are written, unless `--serato-tag-originals` (desktop: "write into the
+  original files") explicitly allows changing the originals on the drive. Only files on that
+  drive can be referenced. Copies get the source's modification time back after tagging, so the
+  next export copies only files that really changed (sizes differ because of the tags).
+- **Tags** (written with [lofty](https://github.com/Serial-ATA/lofty-rs), MIT/Apache-2.0):
+
+  | Container | Where | Values |
+  |---|---|---|
+  | MP3, AIFF | ID3v2 `GEOB` frames (an ID3v2.3 tag stays v2.3) | `Serato Markers2`, `Serato Markers_`, `Serato BeatGrid` |
+  | MP4/M4A | freeform atoms `----:com.serato.dj:…` | `markersv2`, `markers`, `beatgrid` (base64 of the GEOB block) |
+  | FLAC | Vorbis comments | `SERATO_MARKERS_V2`, `SERATO_BEATGRID` |
+  | Ogg, WAV, others | – | not written (warning); crates still work |
+
+  - `Serato Markers2`: `01 01` + base64 (no padding, line feed every 72 characters, Serato's
+    "drop the last character" quirk) of the entries `COLOR`, `CUE` (index, ms, RGB, name),
+    `LOOP` (index, start, end, name), `BPMLOCK`; padded with zeros to at least 470 bytes.
+  - `Serato Markers_`: the older fixed table (5 cues, 9 loops; ID3 in the 7-bit "serato32"
+    encoding). Serato prefers it over Markers2 and, for MP4, only reads cues that are also in it,
+    so it is always written to match.
+  - `Serato BeatGrid`: markers with position (s, f32) and beats to the next marker, the last one
+    with the BPM. Every marker is moved forward to its next downbeat (Serato draws bars from the
+    markers).
+  - Existing Serato values in the file are replaced; others (e.g. `Serato Overview`) stay.
+- **Cue mapping:**
+  - Hot cues keep their pad (1–8); memory cues fill the free pads.
+  - Loops become saved loops (8): loops on a pad keep that number, others fill free slots.
+  - Load cue and fades are dropped. Whatever does not fit is listed as a warning.
+- **Colours:**
+  - Hot cues: nearest of Serato DJ Pro's 18 displayed colours; the matching stored value is written
+    (e.g. shown `#1FAD26` = stored `#00CC00`). Without a colour, Serato's default colour of the pad.
+  - Track colour: stored value = library colour + `0x666666` (Serato shows the picker colour minus
+    `0x666666`).
+- **MP3 timing:** Serato positions of MP3 files include the decoder delay that OpenCrate (like
+  Mixxx) trims: +26 ms at 44.1 kHz, +24 ms at 48 kHz (values measured by Mixxx). Other formats
+  are not shifted. `--mp3-offset-ms` is applied on top.
+- **`_Serato_/database V2`:** `vrsn` "2.0/Serato Scratch LIVE Database", one `otrk` per track
+  with `ttyp`, `pfil`, `tsng`, `tart`, `talb`, `tgen`, `tcom`, `tkey`, `tbpm`, `ttyr`, `uadd`,
+  `tadd`, `bbgl`. Field layout: `[4 ASCII tag][u32 BE length][data]`, text as UTF-16BE.
+- **Crates:** `_Serato_/Subcrates/<Parent%%Child>.crate`, `vrsn` "1.0/Serato ScratchLive Crate",
+  sort and column fields, one `otrk`/`ptrk` per track. Folders become crates with sub-crates;
+  `%%` in names is shortened to `%`.
+- **Safety:** an existing `_Serato_` folder without OpenCrate's marker (`_Serato_/OPENCRATE.txt`)
+  stops the export. The marker lists the crate files OpenCrate wrote, so a later export
+  replaces `database V2` and exactly those crates; other crates and Serato's own files stay.
+- **Unverified:** behaviour in Serato DJ itself. Checked by decoding the tags with an
+  independent decoder (test) and reading the files with mutagen, not in Serato.
+
 ## M3U / M3U8
 
 Implementation: [`import/m3u.rs`](../crates/opencrate-core/src/import/m3u.rs).

@@ -141,7 +141,7 @@ export interface ImportReport {
   nodes_updated: number;
 }
 
-export type ExportFormat = 'traktor' | 'rekordbox' | 'rekordbox_usb' | 'm3u' | 'mixxx';
+export type ExportFormat = 'traktor' | 'rekordbox' | 'rekordbox_usb' | 'm3u' | 'mixxx' | 'serato';
 export type TargetOs = 'windows' | 'mac_os' | 'linux';
 export type CopyLayout = 'artist' | 'playlist' | 'flat';
 
@@ -160,6 +160,7 @@ export interface ExportOptions {
   volume_id: string | null;
   m3u_relative: boolean | null;
   mp3_offset_ms: number;
+  serato_tag_originals: boolean;
 }
 
 export interface ExportSummary {

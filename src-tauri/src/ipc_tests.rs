@@ -308,4 +308,15 @@ fn export_commands_take_the_ui_options() {
     // The fixture's files do not exist on the "stick", so nothing can be mapped.
     assert_eq!(preview["summary"]["tracks"], 0);
     assert!(out.path().join("OpenCrate/Mixxx/mixxxdb.sqlite").is_file());
+
+    // Serato: the new option is accepted; without it the default (copies only) applies.
+    let mut serato = cdj.clone();
+    serato["format"] = json!("serato");
+    serato["serato_tag_originals"] = json!(false);
+    h.call("export_preview", json!({ "options": serato }));
+    serato
+        .as_object_mut()
+        .unwrap()
+        .remove("serato_tag_originals");
+    h.call("export_preview", json!({ "options": serato }));
 }

@@ -92,6 +92,10 @@ enum Command {
         /// to compensate decoder differences between DJ programs
         #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
         mp3_offset_ms: f64,
+        /// Serato without --copy-files: also write cues/beatgrid into the original files on
+        /// the drive (by default only copies are changed)
+        #[arg(long)]
+        serato_tag_originals: bool,
         /// M3U: write absolute paths even when files are copied
         #[arg(long)]
         absolute_paths: bool,
@@ -159,6 +163,8 @@ enum ExportFormat {
     Mixxx,
     /// Rekordbox USB export for CDJ/XDJ players (--out = stick root)
     RekordboxUsb,
+    /// Serato DJ: cues/beatgrid in the copied files, crates in `_Serato_` (--out = drive root)
+    Serato,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -186,6 +192,7 @@ impl From<ExportFormat> for export::ExportFormat {
             ExportFormat::M3u => export::ExportFormat::M3u,
             ExportFormat::Mixxx => export::ExportFormat::Mixxx,
             ExportFormat::RekordboxUsb => export::ExportFormat::RekordboxUsb,
+            ExportFormat::Serato => export::ExportFormat::Serato,
         }
     }
 }
@@ -299,6 +306,7 @@ fn main() -> Result<()> {
             no_analysis_lock,
             absolute_paths,
             mp3_offset_ms,
+            serato_tag_originals,
             dry_run,
             json,
         } => {
@@ -324,6 +332,7 @@ fn main() -> Result<()> {
             opts.volume_id = volume_id;
             opts.analysis_lock = !no_analysis_lock;
             opts.mp3_offset_ms = mp3_offset_ms;
+            opts.serato_tag_originals = serato_tag_originals;
             if absolute_paths {
                 opts.m3u_relative = Some(false);
             }

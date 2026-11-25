@@ -20,6 +20,7 @@ import them into **Traktor Pro 4** on a friend's computer.
 | Rekordbox XML | ✔ | ✔ |
 | M3U / M3U8 | ✔ | ✔ |
 | Rekordbox USB (CDJ/XDJ: `export.pdb` + ANLZ) | – | ✔ (not yet tested on players) |
+| Serato DJ (tags in the files + `_Serato_` crates) | – | ✔ (not yet tested in Serato) |
 
 Details on every format: [docs/FORMATS.md](docs/FORMATS.md).
 

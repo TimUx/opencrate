@@ -221,6 +221,9 @@ button.primary:hover:not(:disabled) {
   font-size: 12px;
   margin: 0;
 }
+.view .note.warn {
+  color: #e0a030;
+}
 .progress {
   height: 6px;
   background: var(--bg-elev-2);

@@ -197,6 +197,37 @@ fn render(plan: &ExportPlan, now: i64, lang: Lang) -> String {
                     .to_string()
             };
         }
+        ExportFormat::Serato => {
+            let tags = o.copy_files.is_some() || o.serato_tag_originals;
+            t += if de {
+                "So nutzt du das Laufwerk in Serato DJ:\n\
+                 1. Laufwerk anschließen und Serato DJ starten.\n\
+                 2. Links in der Crate-Liste erscheint das Laufwerk mit den exportierten Crates\n   \
+                    (Ordner werden zu Crates mit Unter-Crates).\n\
+                 3. Cues, Loops, Trackfarbe und Beatgrid stehen in den Audiodateien selbst.\n\n\
+                 Serato hat 8 Cue-Pads und 8 gespeicherte Loops; was nicht passt, steht in den\n\
+                 Warnungen des Exports. Hinweis: Diese Daten wurden von OpenCrate geschrieben,\n\
+                 nicht von Serato. Bitte vor einem Auftritt einmal in Serato prüfen.\n"
+            } else {
+                "How to use the drive in Serato DJ:\n\
+                 1. Connect the drive and start Serato DJ.\n\
+                 2. The drive appears in the crate list on the left with the exported crates\n   \
+                    (folders become crates with sub-crates).\n\
+                 3. Cues, loops, track colour and beatgrid are stored in the audio files themselves.\n\n\
+                 Serato has 8 cue pads and 8 saved loops; whatever does not fit is listed in the\n\
+                 export warnings. Note: this data was written by OpenCrate, not by Serato. Please\n\
+                 check it in Serato once before a gig.\n"
+            };
+            if !tags {
+                t += if de {
+                    "\nDie Dateien wurden nicht kopiert, daher enthält der Export nur die Crates –\n\
+                     Cues und Beatgrids sind nicht in die Dateien geschrieben worden.\n"
+                } else {
+                    "\nThe files were not copied, so this export only contains the crates – no cues\n\
+                     or beatgrids were written into the files.\n"
+                };
+            }
+        }
         ExportFormat::Mixxx => {
             let dir = target_location(plan, mixxx::DIR_NAME);
             let cmd = match o.target_os {

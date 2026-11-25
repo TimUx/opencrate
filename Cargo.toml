@@ -32,6 +32,8 @@ rustfft = "6"
 # Rekordbox device export (export.pdb writer). MPL-2.0. The writer is not released on crates.io
 # yet, so it is pinned to a reviewed commit of the main branch.
 rekordcrate = { git = "https://github.com/Holzhaus/rekordcrate", rev = "82a6077bda95b072186aa551af27e2135217a30d", default-features = false }
+# Tag writing for the Serato export (cues/beatgrid live in the audio files). MIT OR Apache-2.0.
+lofty = "0.25.5"
 rayon = "1"
 wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
 

@@ -35,23 +35,24 @@ impl FileCopy {
         }
     }
 
-    /// Fills `size` and `needed` from the file system.
-    pub(crate) fn check(&mut self) {
+    /// Fills `size` and `needed` from the file system. `compare_size: false` for copies that
+    /// OpenCrate modifies after copying (Serato tags): only the modification time counts.
+    pub(crate) fn check(&mut self, compare_size: bool) {
         let Ok(src) = fs::metadata(&self.source) else {
             self.size = 0;
             self.needed = false; // missing source – reported as warning by the planner
             return;
         };
         self.size = src.len();
-        self.needed = !up_to_date(&src, &self.dest);
+        self.needed = !up_to_date(&src, &self.dest, compare_size);
     }
 }
 
-fn up_to_date(src: &fs::Metadata, dest: &Path) -> bool {
+fn up_to_date(src: &fs::Metadata, dest: &Path, compare_size: bool) -> bool {
     let Ok(dst) = fs::metadata(dest) else {
         return false;
     };
-    if dst.len() != src.len() {
+    if compare_size && dst.len() != src.len() {
         return false;
     }
     match (src.modified(), dst.modified()) {
@@ -148,7 +149,7 @@ mod tests {
         let dest = dir.path().join("stick/Music/a.mp3");
 
         let mut c = FileCopy::new(src.clone(), dest.clone());
-        c.check();
+        c.check(true);
         assert!(c.needed && c.size == 5);
 
         let mut report = ExportReport::default();
@@ -156,11 +157,11 @@ mod tests {
         assert_eq!((report.files_copied, report.bytes_copied), (1, 5));
         assert_eq!(fs::read(&dest).unwrap(), b"audio");
 
-        c.check();
+        c.check(true);
         assert!(!c.needed, "same size and mtime");
 
         fs::write(&src, b"longer audio").unwrap();
-        c.check();
+        c.check(true);
         assert!(c.needed, "size changed");
     }
 
@@ -170,7 +171,7 @@ mod tests {
         let src = dir.path().join("a.mp3");
         fs::write(&src, b"x").unwrap();
         let mut c = FileCopy::new(src, dir.path().join("out/a.mp3"));
-        c.check();
+        c.check(true);
         let mut report = ExportReport::default();
         copy_all(&[c], &mut report, &mut |_| false).unwrap();
         assert!(report.cancelled);
