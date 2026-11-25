@@ -39,6 +39,13 @@ opencrate analyze --library-tracks           # analyse new library tracks (BPM l
 The export writes `OpenCrate/traktor.nml` (or `rekordbox.xml`, `Playlists/*.m3u8`) plus
 `LIESMICH.txt`/`README.txt` with import instructions; copied audio goes to `Music/`.
 
+## Download
+
+Installers for Windows, macOS (universal) and Linux (AppImage, deb), plus the command-line tool, are
+attached to each [GitHub release](https://github.com/TimUx/opencrate/releases). The builds are not
+code-signed yet, so you have to confirm the first start (see the release notes). How releases are
+made: [docs/RELEASING.md](docs/RELEASING.md).
+
 ## User interface
 
 Dark, Mixo-style layout:

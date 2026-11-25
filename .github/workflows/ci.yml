@@ -50,3 +50,12 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm run build
+
+  workflows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # actionlint (with shellcheck for the `run:` scripts)
+      - uses: docker://rhysd/actionlint:1.7.8
+        with:
+          args: -color

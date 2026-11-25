@@ -80,9 +80,21 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ⬜ Cover art, column resizing, undo
 - ⬜ Check in the real desktop window on all three platforms (playback codecs depend on the system WebView)
 
-## Phase 7 – Delivery ⬜
+## Phase 7 – Delivery ✅
 
-- ⬜ GitHub Actions with `tauri-action`: AppImage/deb, MSI/NSIS, dmg (universal); release on tags
+- ✅ Release workflow on tags `v*` ([release.yml](../.github/workflows/release.yml), [RELEASING.md](RELEASING.md)):
+  - Builds the app with `tauri-action` for Linux (AppImage with bundled GStreamer, deb), Windows (NSIS, MSI) and macOS (universal dmg).
+  - Builds the CLI for all three; each binary is smoke-tested on its runner.
+  - Draft release → upload → publish. 0.x versions are marked as pre-release.
+- ✅ Version check (the tag must match `Cargo.toml` and `ui/package.json`) and `scripts/set-version.sh`.
+- ✅ Manual run (`workflow_dispatch`) builds everything as workflow artifacts, without a release.
+- ✅ actionlint (with shellcheck) in CI.
+- ✅ Bundle metadata:
+  - Identifier changed to `org.opencrate.desktop`, because a `.app` suffix conflicts on macOS.
+  - The deb depends on the GStreamer plugins needed for playback.
+  - macOS 11 is the minimum.
+- ⬜ First real run on GitHub (needs the remote repository).
+- ⬜ Code signing (macOS notarisation, Windows Authenticode) and auto-update.
 
 ## Phase 8 – More formats ⬜
 
