@@ -24,7 +24,7 @@ use crate::{Error, Result};
 const MIN_SCHEMA: i64 = 31;
 
 /// `mixxx::CueType`
-mod cue_type {
+pub(crate) mod cue_type {
     pub const HOT_CUE: i64 = 1;
     pub const MAIN_CUE: i64 = 2;
     pub const LOOP: i64 = 4;
@@ -386,7 +386,7 @@ fn decode_beats(version: &str, data: &[u8], samplerate: f64) -> Option<Vec<BeatM
 }
 
 /// Minimal protobuf reader for `mixxx.track.io.BeatGrid` / `BeatMap` (see `src/proto/beats.proto`).
-mod proto {
+pub(crate) mod proto {
     struct Reader<'a> {
         buf: &'a [u8],
         pos: usize,

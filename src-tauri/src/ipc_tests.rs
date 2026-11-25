@@ -293,4 +293,12 @@ fn export_commands_take_the_ui_options() {
     mac["volume"] = json!("STICK");
     mac["copy_files"] = json!("playlist");
     h.call("export_preview", json!({ "options": mac }));
+
+    let mut mixxx = options.clone();
+    mixxx["format"] = json!("mixxx");
+    mixxx["target_os"] = json!("linux");
+    mixxx["volume"] = json!(null);
+    mixxx["path_maps"] = json!([]);
+    h.call("export_run", json!({ "options": mixxx }));
+    assert!(out.path().join("OpenCrate/Mixxx/mixxxdb.sqlite").is_file());
 }

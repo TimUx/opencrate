@@ -229,3 +229,44 @@ pub fn mp4_priming_seconds(path: &Path) -> Option<f64> {
     }
     None
 }
+
+/// Audio properties read from the container/codec headers without decoding.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Probe {
+    pub sample_rate: u32,
+    pub channels: usize,
+    pub duration_sec: Option<f64>,
+}
+
+/// Reads sample rate, channel count and (if known) duration of an audio file.
+pub fn probe(path: &Path) -> Result<Probe> {
+    let file = File::open(path)?;
+    let mss = MediaSourceStream::new(Box::new(file), MediaSourceStreamOptions::default());
+    let mut hint = Hint::new();
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+    let format = symphonia::default::get_probe()
+        .probe(
+            &hint,
+            mss,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
+        .map_err(sym)?;
+    let track = format
+        .default_track(TrackType::Audio)
+        .ok_or_else(|| Error::Invalid("no audio track".into()))?;
+    let Some(CodecParameters::Audio(params)) = &track.codec_params else {
+        return Err(Error::Invalid("no audio codec parameters".into()));
+    };
+    let sample_rate = params
+        .sample_rate
+        .ok_or_else(|| Error::Invalid("unknown sample rate".into()))?;
+    let duration_sec = track.num_frames.map(|n| n as f64 / f64::from(sample_rate));
+    Ok(Probe {
+        sample_rate,
+        channels: params.channels.as_ref().map_or(2, |c| c.count()),
+        duration_sec,
+    })
+}

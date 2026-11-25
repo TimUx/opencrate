@@ -14,6 +14,7 @@
 
 mod copy;
 pub mod m3u;
+pub mod mixxx;
 pub mod paths;
 mod readme;
 pub mod rekordbox;
@@ -41,6 +42,8 @@ pub enum ExportFormat {
     Traktor,
     Rekordbox,
     M3u,
+    /// A new Mixxx library (`mixxxdb.sqlite`) for a separate Mixxx profile.
+    Mixxx,
 }
 
 impl ExportFormat {
@@ -50,6 +53,7 @@ impl ExportFormat {
             ExportFormat::Traktor => "Traktor",
             ExportFormat::Rekordbox => "Rekordbox",
             ExportFormat::M3u => "M3U",
+            ExportFormat::Mixxx => "Mixxx",
         }
     }
 }
@@ -395,6 +399,27 @@ pub fn execute(
                 report.files_written.push(path);
             }
         }
+        ExportFormat::Mixxx => {
+            let mdir = dir.join(mixxx::DIR_NAME);
+            fs::create_dir_all(&mdir)?;
+            let music_dir = match (opts.copy_files, &opts.volume) {
+                (Some(_), Some(v)) => Some(
+                    TargetPath::new(opts.target_os, v.clone(), vec![], opts.music_dir.clone())
+                        .slashed(),
+                ),
+                _ => None,
+            };
+            let tmp = tempfile::NamedTempFile::new_in(&mdir)?;
+            let warnings = mixxx::write(
+                &plan.set,
+                &mixxx::MixxxOptions { now, music_dir },
+                tmp.path(),
+            )?;
+            report.warnings.extend(warnings);
+            let path = mdir.join(mixxx::FILE_NAME);
+            tmp.persist(&path).map_err(|e| Error::Io(e.error))?;
+            report.files_written.push(path);
+        }
     }
     for (name, text) in readme::texts(plan, now) {
         let path = dir.join(name);
@@ -418,6 +443,7 @@ fn output_files(opts: &ExportOptions, set: &ExportSet) -> Vec<PathBuf> {
     let mut out = match opts.format {
         ExportFormat::Traktor => vec![dir.join(traktor::FILE_NAME)],
         ExportFormat::Rekordbox => vec![dir.join(rekordbox::FILE_NAME)],
+        ExportFormat::Mixxx => vec![dir.join(mixxx::DIR_NAME).join(mixxx::FILE_NAME)],
         ExportFormat::M3u => m3u::playlist_files(set, &m3u_options(opts))
             .into_iter()
             .map(|f| {

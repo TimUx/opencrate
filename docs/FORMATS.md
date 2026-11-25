@@ -45,6 +45,36 @@ Verified against the Mixxx sources (`main` branch, schema revision 40).
 - Fixture: [`tests/fixtures/mixxx/make_fixture.py`](../tests/fixtures/mixxx/make_fixture.py) builds
   the schema by applying all revisions of Mixxx's `res/schema.xml`.
 
+### Export
+
+Implementation: [`export/mixxx.rs`](../crates/opencrate-core/src/export/mixxx.rs). Writes a new
+database `OpenCrate/Mixxx/mixxxdb.sqlite`. It is meant as a separate profile
+(`mixxx --settingsPath <folder>`), so nobody's existing library is replaced.
+
+- **Schema:** revision 39 (Mixxx 2.4/2.5). The SQL is generated from Mixxx's `res/schema.xml` by
+  [`scripts/mixxx_schema.py`](../scripts/mixxx_schema.py).
+  - Every revision has `min_compatible="3"`, so Mixxx 2.3 opens the file; newer versions migrate it.
+  - Foreign keys are not enforced, as in Mixxx: the schema references the removed `library_old` table.
+- **Tracks:** `track_locations` (location with `/`, directory, filename) and `library` rows.
+  - Rating, colour and BPM are written as stored.
+  - `key` is classic text and `key_id` is key + 1. Mixxx builds its key from the text when no
+    `keys` blob is present (`trackdao.cpp` `setTrackKey`).
+  - `header_parsed` = 1, and `source_synchronized_ms` = the file's modification time, so Mixxx
+    does not re-import the tags.
+- **Beatgrid:** one marker becomes `BeatGrid-2.0`; tempo changes become `BeatMap-1.0` with every
+  beat up to the track end.
+  - Mixxx needs the sample rate for both, as it does for cues. If the library has none, it is read
+    from the file header; without it, cues and grid are left out with a warning.
+  - `bpm_lock` is set together with the grid, so Mixxx does not re-analyse it.
+- **Cues** (engine samples = seconds × rate × 2):
+  - Hot cues keep pads 0–7. Memory cues and loops without a pad go to the next free pad from 8 on;
+    the importer reads pads ≥ 8 back as memory cues.
+  - Load → MainCue (also in `library.cuepoint`), fade-in → Intro, fade-out → Outro, with lengths.
+  - Hot cues without a colour get Mixxx's default palette.
+- **Lists:** Mixxx has no folders, so nested lists are named `Folder / List`. Crate names are made
+  unique. Playlists are written with `hidden = 0`; Mixxx creates Auto DJ and the set log itself.
+- **Copied files:** with copying, the music folder is registered in `directories`.
+
 ## Traktor NML
 
 Implementation: [`import/traktor.rs`](../crates/opencrate-core/src/import/traktor.rs).

@@ -21,6 +21,7 @@
     { id: 'traktor', label: 'Traktor' },
     { id: 'rekordbox', label: 'Rekordbox XML' },
     { id: 'm3u', label: 'M3U8' },
+    { id: 'mixxx', label: 'Mixxx' },
   ];
   const OS: { id: TargetOs; label: string }[] = [
     { id: 'windows', label: 'Windows' },

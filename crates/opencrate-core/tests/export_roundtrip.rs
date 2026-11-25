@@ -421,3 +421,106 @@ fn mp3_offset_shifts_only_mp3_files() {
         }
     }
 }
+
+#[test]
+fn mixxx_round_trip_writes_a_readable_new_database() {
+    let lib = mixxx_library();
+    let out = tempfile::tempdir().unwrap();
+    let mut opts = ExportOptions::new(ExportFormat::Mixxx, out.path());
+    opts.target_os = TargetOs::Linux;
+    opts.root_folder = Some("From OpenCrate".into());
+    let plan = export::plan(&lib, &opts).unwrap();
+    let report = export::execute(&plan, &mut |_| true).unwrap();
+    let db = out.path().join("OpenCrate/Mixxx/mixxxdb.sqlite");
+    assert_eq!(report.files_written[0], db);
+    let readme = fs::read_to_string(out.path().join("OpenCrate/LIESMICH.txt")).unwrap();
+    assert!(readme.contains("--settingsPath"), "{readme}");
+
+    // Our own importer (which checks Mixxx's schema version) reads it back.
+    let back = import::mixxx::read(&db).unwrap();
+    assert_round_trip(&lib, &plan, &back, false);
+    // Fade-in/out lengths survive in Mixxx (intro/outro ranges).
+    for et in &plan.set.tracks {
+        let orig = lib.track_by_path(&et.track.path).unwrap().unwrap();
+        let rt = find(&back, &et.track.path);
+        for (x, y) in sorted(&lib.cues(orig.id).unwrap())
+            .iter()
+            .zip(sorted(&rt.cues))
+        {
+            assert!((x.length_sec - y.length_sec).abs() <= MS, "{x:?} vs {y:?}");
+        }
+        assert_eq!(
+            rt.track.bpm_locked,
+            orig.bpm_locked || !rt.beat_markers.is_empty()
+        );
+    }
+    // Folders are flattened, crates stay crates.
+    let names: Vec<(&str, NodeKind)> = back
+        .nodes
+        .iter()
+        .map(|n| (n.name.as_str(), n.kind))
+        .collect();
+    assert!(
+        names.contains(&("From OpenCrate / Friday Set", NodeKind::Playlist)),
+        "{names:?}"
+    );
+    assert!(
+        names.contains(&("From OpenCrate / Peak Time", NodeKind::Crate)),
+        "{names:?}"
+    );
+    assert_eq!(
+        playlist_titles(&back, "From OpenCrate / Friday Set"),
+        ["Tempo Change", "Track One", "Tempo Change"]
+    );
+
+    // The schema version is the one Mixxx 2.4/2.5 writes.
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    let v: String = conn
+        .query_row(
+            "SELECT value FROM settings WHERE name = 'mixxx.schema.version'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(v, "39");
+}
+
+#[test]
+fn mixxx_export_probes_the_sample_rate_when_unknown() {
+    let lib = Library::open_in_memory().unwrap();
+    let flac = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/audio/loop_124_am.flac")
+        .canonicalize()
+        .unwrap();
+    let mut t = Track::new(flac.to_string_lossy());
+    t.title = "Loop".into();
+    assert_eq!(t.samplerate, None);
+    let id = lib.insert_track(&t).unwrap();
+    lib.set_cues(
+        id,
+        &[Cue::hot_cue(3, 1.234), Cue::memory(5.5).with_label("M")],
+    )
+    .unwrap();
+    lib.set_beat_markers(id, &[opencrate_core::model::BeatMarker::new(0.5, 124.0)])
+        .unwrap();
+
+    let out = tempfile::tempdir().unwrap();
+    let mut opts = ExportOptions::new(ExportFormat::Mixxx, out.path());
+    opts.target_os = TargetOs::Linux;
+    let plan = export::plan(&lib, &opts).unwrap();
+    let report = export::execute(&plan, &mut |_| true).unwrap();
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+
+    let back = import::mixxx::read(&out.path().join("OpenCrate/Mixxx/mixxxdb.sqlite")).unwrap();
+    let rt = &back.tracks[0];
+    assert_eq!(rt.track.samplerate, Some(44_100));
+    let hot = rt.cues.iter().find(|c| c.slot == Some(3)).unwrap();
+    assert!((hot.start_sec - 1.234).abs() <= MS);
+    let mem = rt.cues.iter().find(|c| c.kind == CueKind::Memory).unwrap();
+    assert_eq!(
+        (mem.label.as_str(), (mem.start_sec - 5.5).abs() <= MS),
+        ("M", true)
+    );
+    assert!((rt.beat_markers[0].position_sec - 0.5).abs() <= MS);
+    assert_eq!(rt.beat_markers[0].bpm, 124.0);
+}

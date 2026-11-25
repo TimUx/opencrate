@@ -15,7 +15,7 @@ import them into **Traktor Pro 4** on a friend's computer.
 
 | Format | Import | Export |
 |---|---|---|
-| Mixxx (`mixxxdb.sqlite`) | ✔ | later |
+| Mixxx (`mixxxdb.sqlite`) | ✔ | ✔ (new database / separate profile) |
 | Traktor NML | ✔ | ✔ |
 | Rekordbox XML | ✔ | ✔ |
 | M3U / M3U8 | ✔ | ✔ |

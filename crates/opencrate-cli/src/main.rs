@@ -155,6 +155,8 @@ enum ExportFormat {
     Traktor,
     Rekordbox,
     M3u,
+    /// New Mixxx library (mixxxdb.sqlite) for a separate Mixxx profile
+    Mixxx,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -180,6 +182,7 @@ impl From<ExportFormat> for export::ExportFormat {
             ExportFormat::Traktor => export::ExportFormat::Traktor,
             ExportFormat::Rekordbox => export::ExportFormat::Rekordbox,
             ExportFormat::M3u => export::ExportFormat::M3u,
+            ExportFormat::Mixxx => export::ExportFormat::Mixxx,
         }
     }
 }

@@ -96,6 +96,9 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ⬜ First real run on GitHub (needs the remote repository).
 - ⬜ Code signing (macOS notarisation, Windows Authenticode) and auto-update.
 
-## Phase 8 – More formats ⬜
+## Phase 8 – More formats 🚧
 
-- ⬜ Rekordbox USB / Device Library Plus, Serato, Engine DJ, Mixxx export
+- ✅ Mixxx export: new `mixxxdb.sqlite` (schema 39) as a separate Mixxx profile, with cues, loops, intro/outro, beatgrid (BeatGrid/BeatMap), keys, ratings, colours, playlists and crates; sample rate read from the file when unknown; round-trip tests via the importer
+- ⬜ Serato (GEOB tags `Serato Markers2`, `BeatGrid`, `Autotags` in the audio files; `_Serato_` folder for crates) – writing only into copied files
+- ⬜ Engine DJ (`Engine Library/Database2/m.db`, SQLite; reference: libdjinterop)
+- ⬜ Rekordbox USB for CDJs (`export.pdb` + ANLZ files; references: rekordcrate, Crate Digger) / Device Library Plus (OneLibrary)

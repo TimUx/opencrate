@@ -3,7 +3,7 @@
 //! the export file.
 
 use super::paths::{TargetOs, TargetPath};
-use super::{ExportFormat, ExportPlan, m3u, rekordbox, traktor};
+use super::{ExportFormat, ExportPlan, m3u, mixxx, rekordbox, traktor};
 use crate::import::util::civil_from_days;
 
 pub(crate) const NAMES: [&str; 2] = ["LIESMICH.txt", "README.txt"];
@@ -171,6 +171,51 @@ fn render(plan: &ExportPlan, now: i64, lang: Lang) -> String {
                      2. Preferences → View → Layout: enable \"rekordbox xml\" in the tree view.\n\
                      3. In the tree under \"rekordbox xml\" → \"Playlists\", right-click a playlist\n   \
                         and choose \"Import Playlist\".\n"
+                )
+            };
+        }
+        ExportFormat::Mixxx => {
+            let dir = target_location(plan, mixxx::DIR_NAME);
+            let cmd = match o.target_os {
+                TargetOs::Windows => {
+                    format!("\"C:\\Program Files\\Mixxx\\mixxx.exe\" --settingsPath \"{dir}\"")
+                }
+                TargetOs::MacOs => format!("open -a Mixxx --args --settingsPath \"{dir}\""),
+                TargetOs::Linux => format!("mixxx --settingsPath \"{dir}\""),
+            };
+            t += &if de {
+                format!(
+                    "So öffnest du die Bibliothek in Mixxx, ohne deine eigene zu verändern:\n\
+                     1. Mixxx beenden.\n\
+                     2. Mixxx mit diesem Ordner als eigenem Profil starten:\n   {cmd}\n\
+                     3. Playlists und Crates erscheinen in der Bibliothek, mit Hot-Cues, Loops und Beatgrid.\n\n\
+                     Als Hauptbibliothek verwenden: Mixxx beenden, die eigene mixxxdb.sqlite sichern und\n\
+                     durch {dir}{sep}{file} ersetzen.\n\n\
+                     Mixxx kennt keine Ordner: verschachtelte Playlists heißen „Ordner / Playlist“.\n\
+                     Memory-Cues und Loops ohne Pad liegen auf den Hot-Cue-Pads ab 9.\n",
+                    sep = if o.target_os == TargetOs::Windows {
+                        '\\'
+                    } else {
+                        '/'
+                    },
+                    file = mixxx::FILE_NAME
+                )
+            } else {
+                format!(
+                    "How to open the library in Mixxx without touching your own:\n\
+                     1. Quit Mixxx.\n\
+                     2. Start Mixxx with this folder as a separate profile:\n   {cmd}\n\
+                     3. Playlists and crates appear in the library, with hot cues, loops and beatgrid.\n\n\
+                     To make it your main library: quit Mixxx, back up your own mixxxdb.sqlite and\n\
+                     replace it with {dir}{sep}{file}.\n\n\
+                     Mixxx has no folders: nested playlists are named \"Folder / Playlist\".\n\
+                     Memory cues and loops without a pad are on hot cue pads 9 and up.\n",
+                    sep = if o.target_os == TargetOs::Windows {
+                        '\\'
+                    } else {
+                        '/'
+                    },
+                    file = mixxx::FILE_NAME
                 )
             };
         }
