@@ -100,12 +100,13 @@ Legend: ✅ done · 🚧 in progress · ⬜ open · ⏸ deferred
 
 - ✅ Mixxx export: new `mixxxdb.sqlite` (schema 39) as a separate Mixxx profile, with cues, loops, intro/outro, beatgrid (BeatGrid/BeatMap), keys, ratings, colours, playlists and crates; sample rate read from the file when unknown; round-trip tests via the importer
 - ✅ Serato export: `Serato Markers2`, `Serato Markers_` and `Serato BeatGrid` in MP3/AIFF (GEOB), M4A (freeform atoms) and FLAC (Vorbis comments) via lofty; `_Serato_/database V2` and crates (folders as sub-crates) on the drive; tags only in copies unless the originals are explicitly allowed; MP3 timing offset; refuses foreign `_Serato_` folders
-- ⬜ Serato: test in Serato DJ; `Serato Overview` waveform and `Autotags` (BPM/gain); Ogg Vorbis
+- ⬜ Serato: test in Serato DJ. Not planned: `Serato Overview`/`Autotags` (Serato's own analysis fills them; a wrong auto-gain would be harmful), Ogg Vorbis (format undocumented)
 - ✅ Engine DJ export: new `Engine Library/Database2/m.db`, schema 3.0.2 (Engine DJ 4.5/5.x) generated from libdjinterop and checked against real empty databases; tracks, performance data (beat grid, 8 hot cues, 8 loops, main cue, overview waveform), nested playlists; refuses foreign Engine libraries
 - ⬜ Engine DJ: test on players; older schemas (2.x for firmware before 4.1); album art; MP3 offset check
 - ✅ Rekordbox USB for CDJs/XDJs: `export.pdb` via rekordcrate (pinned commit), own ANLZ writer (path, beat grid, hot/memory cues with names and colours, monochrome + colour waveforms), files under `/Contents`, refuses foreign exports; checked with rekordcrate's readers
 - 🚧 Hardware test: guide in docs/HARDWARE_TEST.md
-- ⬜ Rekordbox USB: test on real players; VBR seek index (`PVBR`), colour preview (`PWV4`), artwork
+- ✅ Rekordbox USB: artwork (embedded cover or cover file in the folder → `PIONEER/Artwork`)
+- ⬜ Rekordbox USB: test on real players; VBR seek index (`PVBR`) and colour preview (`PWV4`) need real rekordbox exports with these cases as reference
 - ⏸ Device Library Plus / OneLibrary (`PIONEER/rekordbox/exportLibrary.db`, read by CDJ-3000X, XDJ-AZ, OPUS-QUAD, OMNIS-DUO and the CDJ-3000 from firmware 3.15) – **deferred** (decided 2026-11-26). Findings:
   - The database is SQLite encrypted with SQLCipher 4, using one fixed AlphaTheta key for every device.
   - pyrekordbox (MIT) ships that key obfuscated; libdjinterop deliberately does not.

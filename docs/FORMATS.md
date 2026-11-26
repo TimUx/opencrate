@@ -193,8 +193,15 @@ and [`export/anlz.rs`](../crates/opencrate-core/src/export/anlz.rs). Sources:
   | EXT | `PCO2` | `PCP2` entries with name (UTF-16BE, length 0 when empty), memory cue colour (1–8), hot cue palette index (1–62) + RGB |
   | EXT | `PWV5` | colour detail, 2 bytes/point: red = bass, green = mids, blue = treble (3 bits each), height 5 bits |
 
-  Not written: `PWV4` (colour preview), `PQT2`, `PSSI` (phrases), artwork. Players then show the
+  Not written: `PWV4` (colour preview), `PQT2`, `PSSI` (phrases). Players then show the
   monochrome preview.
+  - `PVBR` holds no real seek index for VBR MP3s: real rekordbox data only shows the CBR case.
+  - Only two of `PWV4`'s six channels are understood (Deep Symmetry's analysis). Both stay open
+    until real rekordbox exports with these cases are available.
+- **Artwork:** the front cover embedded in the file's tags, else `cover`/`folder`/`front`/`album`
+  `.jpg|.jpeg|.png` next to the file. rekordcrate (feature `artwork`, which uses the `image`
+  crate, MIT/Apache-2.0) writes it as an 80×80 `a{id}.jpg` and a 240×240 `a{id}_m.jpg` under
+  `PIONEER/Artwork/`. Identical images share one artwork row.
 - **Cue mapping:**
   - Memory cues, loops without a pad and the load cue become memory cues.
   - Hot cues and loops on pads 1–8 stay hot cues.

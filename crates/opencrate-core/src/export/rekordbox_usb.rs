@@ -6,8 +6,9 @@
 //! OpenCrate never touches an export it did not write: if `PIONEER/rekordbox` exists without
 //! OpenCrate's marker file, the export is refused.
 
+use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rekordcrate::device::layout::anlz_folder;
 use rekordcrate::util::{ColorIndex, FileType, Rating};
@@ -106,6 +107,7 @@ pub fn write(
     let mut warnings = Vec::new();
     let mut export = DeviceExport::create(root).map_err(rb)?;
     let mut ids: Vec<PdbTrackId> = Vec::with_capacity(set.tracks.len());
+    let mut covers = Covers::new()?;
 
     for et in &set.tracks {
         let t = &et.track;
@@ -158,6 +160,19 @@ pub fn write(
             color: color_index(t.color),
             file_type: file_type(&device_path),
             autoload_hotcues: true,
+            artwork_path: match covers.source(local) {
+                Some(src) => match export.import_artwork(&src) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        warnings.push(Warning::new(
+                            WarningKind::InvalidValue,
+                            format!("{}: cover not exported: {e}", t.path),
+                        ));
+                        String::new()
+                    }
+                },
+                None => String::new(),
+            },
             ..Default::default()
         };
         let added = export.add_track(&track).map_err(rb)?;
@@ -212,6 +227,111 @@ pub fn write(
         ),
     )?;
     Ok(warnings)
+}
+
+/// Finds the cover of a track: the front cover embedded in its tags, else an image file such as
+/// `cover.jpg` in its folder. Embedded images are written to a temporary file (one per distinct
+/// image), since rekordcrate imports artwork from files.
+struct Covers {
+    dir: tempfile::TempDir,
+    by_content: HashMap<u64, PathBuf>,
+}
+
+/// Image files next to the audio that DJ and music programs use as album cover.
+const FOLDER_COVERS: [&str; 6] = ["cover", "folder", "front", "album", "Cover", "Folder"];
+
+impl Covers {
+    fn new() -> Result<Self> {
+        Ok(Self {
+            dir: tempfile::tempdir()?,
+            by_content: HashMap::new(),
+        })
+    }
+
+    fn source(&mut self, audio: &Path) -> Option<PathBuf> {
+        if let Some(p) = self.embedded(audio) {
+            return Some(p);
+        }
+        let file = folder_cover(audio)?;
+        let data = fs::read(&file).ok()?;
+        self.dedup(&data, || Some(file.clone()))
+    }
+
+    /// One file per distinct image, so tracks with the same cover share one artwork.
+    fn dedup(&mut self, data: &[u8], create: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        data.hash(&mut h);
+        let key = h.finish();
+        if let Some(p) = self.by_content.get(&key) {
+            return Some(p.clone());
+        }
+        let path = create()?;
+        self.by_content.insert(key, path.clone());
+        Some(path)
+    }
+
+    fn embedded(&mut self, audio: &Path) -> Option<PathBuf> {
+        use lofty::file::TaggedFileExt;
+        use lofty::picture::PictureType;
+        let opts = lofty::config::ParseOptions::new().read_properties(false);
+        let tagged = lofty::probe::Probe::open(audio)
+            .ok()?
+            .options(opts)
+            .read()
+            .ok()?;
+        let pics: Vec<&lofty::picture::Picture> =
+            tagged.tags().iter().flat_map(|t| t.pictures()).collect();
+        let pic = pics
+            .iter()
+            .find(|p| p.pic_type() == PictureType::CoverFront)
+            .or_else(|| pics.first())?;
+        let data = pic.data();
+        let ext = image_extension(data)?;
+        let path = self
+            .dir
+            .path()
+            .join(format!("cover{}.{ext}", self.by_content.len()));
+        self.dedup(data, || fs::write(&path, data).ok().map(|()| path.clone()))
+    }
+}
+
+/// File extension for the image formats rekordcrate decodes, from the data's magic bytes.
+fn image_extension(data: &[u8]) -> Option<&'static str> {
+    match data {
+        [0xFF, 0xD8, ..] => Some("jpg"),
+        [0x89, b'P', b'N', b'G', ..] => Some("png"),
+        [b'G', b'I', b'F', ..] => Some("gif"),
+        [
+            b'R',
+            b'I',
+            b'F',
+            b'F',
+            _,
+            _,
+            _,
+            _,
+            b'W',
+            b'E',
+            b'B',
+            b'P',
+            ..,
+        ] => Some("webp"),
+        _ => None,
+    }
+}
+
+fn folder_cover(audio: &Path) -> Option<PathBuf> {
+    let dir = audio.parent()?;
+    for name in FOLDER_COVERS {
+        for ext in ["jpg", "jpeg", "png"] {
+            let p = dir.join(format!("{name}.{ext}"));
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+    None
 }
 
 fn add_nodes(

@@ -215,3 +215,84 @@ fn never_overwrites_a_foreign_rekordbox_export_but_replaces_its_own() {
     let mut dev = DeviceExport::open(&fresh).unwrap();
     assert_eq!(dev.tracks().unwrap().len(), 2, "replaced, not duplicated");
 }
+
+/// 1×1 PNG.
+const PNG: [u8; 67] = [
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+    0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0xDA, 0x63, 0xFC, 0xCF, 0xC0, 0x50,
+    0x0F, 0x00, 0x04, 0x85, 0x01, 0x80, 0x84, 0xA9, 0x8C, 0x21, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4E, 0x44, 0xAE,
+];
+
+#[test]
+fn exports_covers_from_tags_and_folders() {
+    use lofty::config::WriteOptions;
+    use lofty::file::{AudioFile, TaggedFileExt};
+    use lofty::picture::{MimeType, Picture, PictureType};
+    use lofty::tag::{Tag, TagType};
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut png = PNG.to_vec();
+    png.extend_from_slice(&[0x42, 0x60, 0x82]); // IEND CRC
+    // Track A: cover embedded in the ID3 tag. Track B: cover.png next to it. Track C: none.
+    let a = dir.path().join("a/embedded.mp3");
+    let b = dir.path().join("b/folder.mp3");
+    let c = dir.path().join("c/none.mp3");
+    for p in [&a, &b, &c] {
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::copy(audio("mp3"), p).unwrap();
+    }
+    let mut tagged = lofty::read_from_path(&a).unwrap();
+    if tagged.primary_tag().is_none() {
+        tagged.insert_tag(Tag::new(TagType::Id3v2));
+    }
+    tagged.primary_tag_mut().unwrap().push_picture(
+        Picture::unchecked(png.clone())
+            .pic_type(PictureType::CoverFront)
+            .mime_type(MimeType::Png)
+            .build(),
+    );
+    tagged.save_to_path(&a, WriteOptions::default()).unwrap();
+    fs::write(dir.path().join("b/cover.png"), &png).unwrap();
+
+    let lib = Library::open(dir.path().join("lib.sqlite")).unwrap();
+    for p in [&a, &b, &c] {
+        lib.insert_track(&Track::new(p.to_string_lossy())).unwrap();
+    }
+    let stick = dir.path().join("stick");
+    fs::create_dir_all(&stick).unwrap();
+    let mut o = ExportOptions::new(ExportFormat::RekordboxUsb, &stick);
+    o.copy_files = Some(CopyLayout::Flat);
+    let plan = export::plan(&lib, &o).unwrap();
+    let report = export::execute_with_library(&plan, Some(&lib), &mut |_| true).unwrap();
+    assert!(
+        !report.warnings.iter().any(|w| w.detail.contains("cover")),
+        "{:?}",
+        report.warnings
+    );
+
+    let mut dev = DeviceExport::open(&stick).unwrap();
+    let mut arts: Vec<(String, String)> = dev
+        .tracks()
+        .unwrap()
+        .into_iter()
+        .map(|(_, t)| (t.filename, t.artwork_path))
+        .collect();
+    arts.sort();
+    assert_eq!(arts[0].0, "embedded.mp3");
+    assert_eq!(arts[1].0, "folder.mp3");
+    assert_eq!(arts[2], ("none.mp3".to_string(), String::new()));
+    for (_, art) in &arts[..2] {
+        let thumb = stick.join(art.trim_start_matches('/'));
+        assert!(thumb.is_file(), "{art}");
+        assert!(
+            thumb
+                .with_file_name(thumb.file_stem().unwrap().to_string_lossy().to_string() + "_m.jpg")
+                .is_file()
+        );
+        assert_eq!(&fs::read(&thumb).unwrap()[..2], &[0xFF, 0xD8], "JPEG");
+    }
+    // Identical images share one artwork.
+    assert_eq!(arts[0].1, arts[1].1);
+}
