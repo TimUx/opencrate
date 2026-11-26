@@ -104,5 +104,6 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ✅ Engine DJ export: new `Engine Library/Database2/m.db`, schema 3.0.2 (Engine DJ 4.5/5.x) generated from libdjinterop and checked against real empty databases; tracks, performance data (beat grid, 8 hot cues, 8 loops, main cue, overview waveform), nested playlists; refuses foreign Engine libraries
 - ⬜ Engine DJ: test on players; older schemas (2.x for firmware before 4.1); album art; MP3 offset check
 - ✅ Rekordbox USB for CDJs/XDJs: `export.pdb` via rekordcrate (pinned commit), own ANLZ writer (path, beat grid, hot/memory cues with names and colours, monochrome + colour waveforms), files under `/Contents`, refuses foreign exports; checked with rekordcrate's readers
+- 🚧 Hardware test: guide in docs/HARDWARE_TEST.md
 - ⬜ Rekordbox USB: test on real players; VBR seek index (`PVBR`), colour preview (`PWV4`), artwork
 - ⬜ Device Library Plus / OneLibrary (newer players)

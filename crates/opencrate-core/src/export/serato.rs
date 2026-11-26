@@ -670,9 +670,16 @@ enum TagError {
     Other(String),
 }
 
-impl<E: std::fmt::Display> From<E> for TagError {
+/// The error with all its causes (`a: b: c`).
+impl<E: std::error::Error> From<E> for TagError {
     fn from(e: E) -> Self {
-        TagError::Other(e.to_string())
+        let mut msg = e.to_string();
+        let mut src = e.source();
+        while let Some(s) = src {
+            msg = format!("{msg}: {s}");
+            src = s.source();
+        }
+        TagError::Other(msg)
     }
 }
 
@@ -751,6 +758,21 @@ fn write_tags(file: &Path, et: &ExportTrack, bpm_lock: bool) -> std::result::Res
 /// Replaces OpenCrate's three GEOB frames; returns whether the tag was ID3v2.3 (kept as such).
 fn put_geobs(tag: &mut Id3v2Tag, c: &Content) -> bool {
     tag.retain(|f| !is_serato_geob(f));
+    // Many taggers write comment/lyrics frames with language `\0\0\0`, which lofty refuses
+    // to write back; ID3 says "XXX" for an unknown language.
+    tag.retain_mut(|f| {
+        let lang = match f {
+            Frame::Comment(c) => Some(&mut c.language),
+            Frame::UnsynchronizedText(u) => Some(&mut u.language),
+            _ => None,
+        };
+        if let Some(l) = lang
+            && !l.iter().all(u8::is_ascii_alphabetic)
+        {
+            *l = *b"XXX";
+        }
+        true
+    });
     let mut m2 = vec![1, 1];
     m2.extend_from_slice(b64_lines(&markers2(c), true).as_bytes());
     let mut values = vec![(GEOB_NAMES[0], pad(m2)), (GEOB_NAMES[1], markers_id3(c))];
@@ -786,6 +808,35 @@ fn is_serato_geob(f: &Frame<'_>) -> bool {
 pub(crate) mod tests {
     use super::*;
     use crate::model::CueKind;
+
+    #[test]
+    fn comment_frames_with_an_invalid_language_are_repaired() {
+        use lofty::TextEncoding;
+        use lofty::id3::v2::CommentFrame;
+        let mut tag = Id3v2Tag::new();
+        tag.insert(Frame::Comment(CommentFrame::new(
+            TextEncoding::Latin1,
+            [0, 0, 0],
+            String::new(),
+            String::from("hello"),
+        )));
+        let c = Content {
+            cues: vec![],
+            loops: vec![],
+            track_color: NO_TRACK_COLOR,
+            bpm_lock: false,
+            grid: vec![],
+        };
+        put_geobs(&mut tag, &c);
+        let lang = tag
+            .into_iter()
+            .find_map(|f| match f {
+                Frame::Comment(c) => Some(c.language),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(&lang, b"XXX");
+    }
 
     #[test]
     fn serato32_matches_the_documented_examples() {

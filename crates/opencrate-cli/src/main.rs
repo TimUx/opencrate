@@ -264,7 +264,7 @@ fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "warn,wgpu_hal=error,wgpu_core=error,symphonia_core=error,symphonia=error,opencrate=info".into()),
+                .unwrap_or_else(|_| "warn,wgpu_hal=error,wgpu_core=error,symphonia_core=error,symphonia=error,lofty=error,opencrate=info".into()),
         )
         .with_writer(std::io::stderr)
         .init();
