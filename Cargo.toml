@@ -36,6 +36,8 @@ rekordcrate = { git = "https://github.com/Holzhaus/rekordcrate", rev = "82a6077b
 lofty = "0.25.5"
 # zlib for Engine DJ performance data (already used by lofty). MIT OR Apache-2.0.
 flate2 = "1"
+# Same version and formats as rekordcrate's artwork feature (MIT/Apache-2.0).
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 rayon = "1"
 wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
 

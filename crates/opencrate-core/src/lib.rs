@@ -8,6 +8,7 @@
 pub mod analysis;
 pub mod beatgrid;
 pub mod compute;
+pub mod cover;
 pub mod db;
 pub mod error;
 pub mod export;

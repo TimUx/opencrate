@@ -75,9 +75,11 @@ Legend: ✅ done · 🚧 in progress · ⬜ open · ⏸ deferred
 - ✅ Track panel: three-band waveform (zoomable detail with beatgrid and downbeats, overview with cues), scrubbing, playback, 8 coloured hot-cue pads (set/jump/rename/recolour/move/delete), memory cues, loops in beats, load cue, quantise, grid shift (±1/±10 ms), BPM edit, ½/×2, "1 here", tap tempo, BPM lock
 - ✅ Metadata editor (right panel): tags, key, BPM, lock, rating, colour, comment, file info
 - ✅ Import, export and analysis wizards with preview, warnings, progress and cancel; settings (language, key notation, BPM range, compute backend, shortcuts)
-- ✅ Keyboard shortcuts (Space, 1–8, Shift+1–8, M, ←/→, ↑/↓, Enter, Ctrl+F, Ctrl+I, Delete, F2); German and English
+- ✅ Keyboard shortcuts (Space, 1–8, Shift+1–8, M, ←/→, ↑/↓, Enter, Ctrl+F, Ctrl+I, Ctrl+Z, Ctrl+Shift+Z/Ctrl+Y, Delete, F2); German and English
 - ✅ Browser demo mode (no Tauri): an in-memory demo library, so the UI can be developed and tried with `npm run dev`
-- ⬜ Cover art, column resizing, undo
+- ✅ Cover art: embedded front cover or cover file in the track's folder, scaled in the backend; shown in the track panel, the metadata editor and an optional table column (only read, never stored in the library)
+- ✅ Column widths: drag a header's edge, double-click resets; saved with the settings; wide tables scroll sideways
+- ✅ Undo/redo (Ctrl+Z, Ctrl+Shift+Z, buttons in the status bar) for every edit: metadata, rating, cues, beat grid, lists and folders, removing tracks. Recorded by temporary SQLite triggers on the app's connection (no schema change); updates revert only the changed columns; up to 100 steps; quick repeated edits of one object merge (grid nudges). Imports and analysis clear the history.
 - ⬜ Check in the real desktop window on all three platforms (playback codecs depend on the system WebView)
 
 ## Phase 7 – Delivery ✅

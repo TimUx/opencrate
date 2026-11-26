@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   import { api } from '../lib/api';
+  import { COVER_LARGE, cover } from '../lib/covers.svelte';
   import {
     PAD_COLORS,
     cssToRgb,
@@ -197,6 +198,9 @@
       <button class="play" onclick={() => player.toggle()} title={t('panel.playHint')}>
         {player.playing ? '❚❚' : '▶'}
       </button>
+      {#if cover(track.id, COVER_LARGE)}
+        <img class="cover" src={cover(track.id, COVER_LARGE)} alt={t('col.cover')} />
+      {/if}
       <div class="info">
         <div class="title">{track.title || track.path}</div>
         <div class="sub">{track.artist}</div>
@@ -387,6 +391,13 @@
     display: flex;
     align-items: center;
     gap: 12px;
+  }
+  .cover {
+    width: 42px;
+    height: 42px;
+    border-radius: 4px;
+    object-fit: cover;
+    flex: none;
   }
   .play {
     width: 38px;

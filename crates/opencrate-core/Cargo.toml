@@ -23,6 +23,7 @@ rayon.workspace = true
 rekordcrate.workspace = true
 lofty.workspace = true
 flate2.workspace = true
+image.workspace = true
 rusqlite.workspace = true
 rustfft.workspace = true
 serde.workspace = true

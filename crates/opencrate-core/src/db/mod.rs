@@ -4,6 +4,7 @@
 //! Schema changes are numbered SQL migrations in `migrations/`; the applied version is stored in
 //! `PRAGMA user_version`. Migrations are append-only: never edit a released migration, add a new one.
 
+mod history;
 mod nodes;
 mod tracks;
 
@@ -11,6 +12,8 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, OpenFlags};
+
+pub use history::{History, HistoryInfo};
 
 use crate::{Error, Result};
 

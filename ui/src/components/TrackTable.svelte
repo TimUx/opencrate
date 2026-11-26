@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   import { api } from '../lib/api';
+  import { COVER_SMALL, cover } from '../lib/covers.svelte';
   import { ROWS_MIME, TRACKS_MIME } from '../lib/dnd';
   import {
     formatBpm,
@@ -18,8 +19,12 @@
   const ROW_H = 30;
   const OVERSCAN = 10;
 
+  /** Narrowest width a column can be dragged to. */
+  const MIN_W = 18;
+
   const COLS: Record<ColumnId, { label: MessageKey; width: string; align?: 'right' | 'center' }> = {
     index: { label: 'col.index', width: '46px', align: 'right' },
+    cover: { label: 'col.cover', width: '26px', align: 'center' },
     color: { label: 'col.color', width: '20px' },
     title: { label: 'col.title', width: 'minmax(160px, 3fr)' },
     artist: { label: 'col.artist', width: 'minmax(120px, 2fr)' },
@@ -42,7 +47,45 @@
   let dropRow = $state<number | null>(null);
 
   const columns = $derived(app.settings.columns);
-  const template = $derived(columns.map((c) => COLS[c].width).join(' '));
+  const widths = $derived(app.settings.columnWidths ?? {});
+  const template = $derived(
+    columns.map((c) => (widths[c] ? `${widths[c]}px` : COLS[c].width)).join(' '),
+  );
+  let thead = $state<HTMLDivElement>();
+  let headWidth = $state(0);
+  let resizing = $state<ColumnId | null>(null);
+
+  /** Drag on a header's right edge sets that column to a fixed width. */
+  function startResize(e: PointerEvent, c: ColumnId) {
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget as HTMLElement;
+    const startX = e.clientX;
+    const startW = handle.parentElement!.getBoundingClientRect().width;
+    handle.setPointerCapture(e.pointerId);
+    resizing = c;
+    const move = (ev: PointerEvent) => {
+      const w = Math.max(MIN_W, Math.round(startW + ev.clientX - startX));
+      app.settings.columnWidths = { ...widths, [c]: w };
+    };
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      resizing = null;
+      app.saveSettings();
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  }
+
+  function resetWidth(c: ColumnId | null) {
+    const next = { ...widths };
+    if (c) delete next[c];
+    app.settings.columnWidths = c ? next : {};
+    app.saveSettings();
+  }
   const rows = $derived(app.rows);
   const first = $derived(Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN));
   const last = $derived(Math.min(rows.length, Math.ceil((scrollTop + height) / ROW_H) + OVERSCAN));
@@ -185,15 +228,19 @@
     menu = {
       x: e.clientX,
       y: e.clientY,
-      items: ALL_COLUMNS.map((c) => ({
-        label: `${columns.includes(c) ? '✓' : '  '} ${t(COLS[c].label)}`,
-        action: () => {
-          app.settings.columns = columns.includes(c)
-            ? columns.filter((x) => x !== c)
-            : ALL_COLUMNS.filter((x) => x === c || columns.includes(x));
-          app.saveSettings();
-        },
-      })),
+      items: [
+        ...ALL_COLUMNS.map((c) => ({
+          label: `${columns.includes(c) ? '✓' : '  '} ${t(COLS[c].label)}`,
+          action: () => {
+            app.settings.columns = columns.includes(c)
+              ? columns.filter((x) => x !== c)
+              : ALL_COLUMNS.filter((x) => x === c || columns.includes(x));
+            app.saveSettings();
+          },
+        })),
+        { separator: true },
+        { label: t('table.resetWidths'), action: () => resetWidth(null) },
+      ],
     };
   }
 
@@ -294,26 +341,50 @@
 </div>
 
 <div class="table" style:--cols={template}>
-  <div class="thead" role="row" tabindex="-1" oncontextmenu={headerMenu}>
-    {#each columns as c (c)}
-      <button
-        class="th"
-        class:right={COLS[c].align === 'right'}
-        class:center={COLS[c].align === 'center'}
-        onclick={() => sortBy(c)}
-        title={t(COLS[c].label)}
-      >
-        {c === 'color' || c === 'status' ? '' : t(COLS[c].label)}
-        {#if app.sort?.column === c}<span class="arrow">{app.sort.dir === 1 ? '▲' : '▼'}</span>{/if}
-      </button>
-    {/each}
+  <div class="thead-wrap" bind:this={thead}>
+    <div
+      class="thead"
+      class:resizing={resizing !== null}
+      bind:offsetWidth={headWidth}
+      role="row"
+      tabindex="-1"
+      oncontextmenu={headerMenu}
+    >
+      {#each columns as c (c)}
+        <div class="th-cell">
+          <button
+            class="th"
+            class:right={COLS[c].align === 'right'}
+            class:center={COLS[c].align === 'center'}
+            onclick={() => sortBy(c)}
+            title={t(COLS[c].label)}
+          >
+            {c === 'color' || c === 'status' || c === 'cover' ? '' : t(COLS[c].label)}
+            {#if app.sort?.column === c}<span class="arrow">{app.sort.dir === 1 ? '▲' : '▼'}</span
+              >{/if}
+          </button>
+          <!-- Pointer-only affordance; widths can also be reset from the header menu. -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <span
+            class="grip"
+            class:active={resizing === c}
+            title={t('table.resizeHint')}
+            onpointerdown={(e) => startResize(e, c)}
+            ondblclick={() => resetWidth(c)}
+          ></span>
+        </div>
+      {/each}
+    </div>
   </div>
 
   <div
     class="viewport"
     bind:this={viewport}
     bind:clientHeight={height}
-    onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}
+    onscroll={(e) => {
+      scrollTop = e.currentTarget.scrollTop;
+      if (thead) thead.scrollLeft = e.currentTarget.scrollLeft;
+    }}
     onkeydown={onKey}
     role="grid"
     tabindex="0"
@@ -332,7 +403,8 @@
         {/if}
       </div>
     {/if}
-    <div class="spacer" style:height="{rows.length * ROW_H}px">
+    <!-- As wide as the header, so fixed column widths can scroll sideways. -->
+    <div class="spacer" style:height="{rows.length * ROW_H}px" style:min-width="{headWidth}px">
       {#each visible as r (r.pos)}
         {@const tr = r.t}
         <!-- Keyboard navigation is handled by the grid container (onKey). -->
@@ -364,6 +436,9 @@
             >
               {#if c === 'index'}
                 <span class="dim">{r.pos + 1}</span>
+              {:else if c === 'cover'}
+                {@const url = cover(tr.id, COVER_SMALL)}
+                {#if url}<img class="thumb" src={url} alt="" />{/if}
               {:else if c === 'color'}
                 <span class="dot" style:background={rgbToCss(tr.color)}></span>
               {:else if c === 'bpm'}
@@ -491,8 +566,53 @@
     column-gap: 10px;
     padding: 0 14px;
   }
-  .thead {
+  .thead-wrap {
+    overflow: hidden;
     border-bottom: 1px solid var(--border);
+    /* Same width as the rows, which lose the vertical scrollbar's width. */
+    scrollbar-gutter: stable;
+  }
+  .thead {
+    min-width: max-content;
+  }
+  .thead.resizing {
+    cursor: col-resize;
+    user-select: none;
+  }
+  .th-cell {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+  .th-cell .th {
+    flex: 1;
+    min-width: 0;
+  }
+  .grip {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    right: -6px;
+    width: 3px;
+    border-left: 1px solid transparent;
+    border-right: 1px solid transparent;
+    cursor: col-resize;
+    z-index: 1;
+  }
+  .th-cell:hover .grip,
+  .grip.active {
+    border-left-color: var(--border);
+    border-right-color: var(--border);
+  }
+  .grip.active {
+    border-color: var(--accent);
+  }
+  .thumb {
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+    object-fit: cover;
+    vertical-align: middle;
   }
   .th {
     background: none;
@@ -514,7 +634,8 @@
   }
   .viewport {
     flex: 1;
-    overflow-y: auto;
+    overflow: auto;
+    scrollbar-gutter: stable;
     position: relative;
     outline: none;
   }

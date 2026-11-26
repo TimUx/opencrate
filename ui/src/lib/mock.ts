@@ -188,6 +188,22 @@ function demoWaveform(id: TrackId, duration: number): WaveformData {
   return { overview, detail, detailRate: rate };
 }
 
+/** A generated cover for most demo tracks (same album → same cover). */
+function demoCover(t: Track): string | null {
+  const seed = [...(t.album || t.artist)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  if (seed % 5 === 0) return null;
+  const r = rng(seed);
+  const hue = Math.floor(r() * 360);
+  const hue2 = (hue + 40 + Math.floor(r() * 120)) % 360;
+  const rings = Array.from(
+    { length: 4 },
+    (_, i) =>
+      `<circle cx="${30 + r() * 40}" cy="${30 + r() * 40}" r="${8 + i * 9}" fill="none" stroke="hsl(${hue2} 80% 70% / ${0.5 - i * 0.1})" stroke-width="${2 + r() * 4}"/>`,
+  ).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 70% 45%)"/><stop offset="1" stop-color="hsl(${hue2} 60% 18%)"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>${rings}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function createMockBackend(): Backend {
@@ -197,6 +213,28 @@ export function createMockBackend(): Backend {
   const analysisListeners = new Set<(p: AnalysisProgress) => void>();
   const exportListeners = new Set<(p: CopyProgress) => void>();
   let cancelled = false;
+
+  // Undo: a snapshot of the whole demo library before each edit.
+  type Snapshot = { action: string; data: ReturnType<typeof buildLibrary> };
+  const undoStack: Snapshot[] = [];
+  let redoStack: Snapshot[] = [];
+  const copy = () => structuredClone({ ...db });
+  const edit = (action: string) => {
+    undoStack.push({ action, data: copy() });
+    if (undoStack.length > 100) undoStack.shift();
+    redoStack = [];
+  };
+  const history = () => ({
+    undo: undoStack.at(-1)?.action ?? null,
+    redo: redoStack.at(-1)?.action ?? null,
+  });
+  const replay = (from: Snapshot[], to: Snapshot[]) => {
+    const s = from.pop();
+    if (!s) return { action: null, history: history() };
+    to.push({ action: s.action, data: copy() });
+    Object.assign(db, s.data);
+    return { action: s.action, history: history() };
+  };
 
   const track = (id: TrackId) => {
     const t = db.tracks.find((x) => x.id === id);
@@ -239,18 +277,21 @@ export function createMockBackend(): Backend {
     },
     nodeTracks: async (id) => [...(db.members.get(id) ?? [])],
     createNode: async (parent, name, kind) => {
+      edit('create_node');
       const id = nextNode++;
       const position = db.nodes.filter((n) => n.parent_id === parent).length;
       db.nodes.push({ id, parent_id: parent, name, kind, position });
       return id;
     },
     renameNode: async (id, name) => {
+      edit('rename_node');
       const n = db.nodes.find((x) => x.id === id);
       if (n) n.name = name;
     },
     moveNode: async (id, parent, index) => {
       const n = db.nodes.find((x) => x.id === id);
       if (!n) return;
+      edit('move_node');
       for (let p = parent; p !== null; p = db.nodes.find((x) => x.id === p)?.parent_id ?? null) {
         if (p === id) throw new Error('cannot move a folder into itself');
       }
@@ -264,6 +305,7 @@ export function createMockBackend(): Backend {
       reindex(old);
     },
     deleteNode: async (id) => {
+      edit('delete_node');
       const doomed = new Set([id]);
       let grew = true;
       while (grew) {
@@ -280,18 +322,21 @@ export function createMockBackend(): Backend {
       reindex(parent);
     },
     addTracksToNode: async (id, tracks) => {
+      edit('add_tracks_to_node');
       const list = db.members.get(id) ?? [];
       const kind = db.nodes.find((n) => n.id === id)?.kind;
       for (const t of tracks) if (kind !== 'crate' || !list.includes(t)) list.push(t);
       db.members.set(id, list);
     },
     removeTracksFromNode: async (id, tracks) => {
+      edit('remove_tracks_from_node');
       db.members.set(
         id,
         (db.members.get(id) ?? []).filter((t) => !tracks.includes(t)),
       );
     },
     setNodeTracks: async (id, tracks) => {
+      edit('set_node_tracks');
       db.members.set(id, [...tracks]);
     },
     trackDetail: async (id) => ({
@@ -305,19 +350,26 @@ export function createMockBackend(): Backend {
       return t.analyzed_at ? demoWaveform(id, t.duration_sec ?? 300) : null;
     },
     updateTrack: async (t) => {
+      edit('update_track');
       const i = db.tracks.findIndex((x) => x.id === t.id);
       db.tracks[i] = { ...db.tracks[i], ...t, path: db.tracks[i].path };
       return structuredClone(db.tracks[i]);
     },
     setCues: async (trackId, cues) => {
+      edit('set_cues');
       const stored = cues.map((c) => ({ ...c, track_id: trackId, id: c.id || nextCue++ }));
       db.cues.set(trackId, stored);
       return structuredClone(stored);
     },
-    setBeatMarkers: async (trackId, markers) => {
+    setBeatMarkers: async (trackId, markers, bpm) => {
+      edit('set_beat_markers');
       db.grids.set(trackId, structuredClone(markers));
+      const t = track(trackId);
+      t.bpm = bpm;
+      return structuredClone(t);
     },
     deleteTracks: async (ids) => {
+      edit('delete_tracks');
       db.tracks = db.tracks.filter((t) => !ids.includes(t.id));
       for (const [k, v] of db.members)
         db.members.set(
@@ -325,6 +377,10 @@ export function createMockBackend(): Backend {
           v.filter((t) => !ids.includes(t)),
         );
     },
+    trackCover: async (id) => demoCover(track(id)),
+    historyInfo: async () => history(),
+    undo: async () => replay(undoStack, redoStack),
+    redo: async () => replay(redoStack, undoStack),
     defaultMixxxPath: async () => '/home/dj/.mixxx/mixxxdb.sqlite',
     importPreview: async (_format, path) => {
       await sleep(400);
@@ -347,6 +403,8 @@ export function createMockBackend(): Backend {
       };
     },
     importApply: async () => {
+      undoStack.length = 0;
+      redoStack = [];
       await sleep(400);
       return {
         summary: {
@@ -417,6 +475,8 @@ export function createMockBackend(): Backend {
       };
     },
     analyzeTracks: async (req) => {
+      undoStack.length = 0;
+      redoStack = [];
       cancelled = false;
       let done = 0;
       for (const id of req.tracks) {

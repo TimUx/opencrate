@@ -188,12 +188,36 @@ fn track_editing_commands() {
     assert_eq!(cues.as_array().unwrap().len(), 2);
     assert!(cues[0]["id"].as_i64().unwrap() > 0);
 
+    let original = h.call("track_detail", json!({ "id": id }));
     h.call(
         "set_beat_markers",
-        json!({ "trackId": id, "markers": [{ "position_sec": 0.1, "bpm": 124.0, "beat_in_bar": 1 }] }),
+        json!({ "trackId": id, "markers": [{ "position_sec": 0.1, "bpm": 124.0, "beat_in_bar": 1 }], "bpm": 124.0 }),
     );
     let detail = h.call("track_detail", json!({ "id": id }));
     assert_eq!(detail["beat_markers"][0]["bpm"], 124.0);
+    assert_eq!(detail["track"]["bpm"], 124.0);
+
+    // Undo the grid edit (grid and BPM together), then redo it.
+    let info = h.call("history_info", json!({}));
+    assert_eq!(info["undo"], "set_beat_markers");
+    let r = h.call("undo", json!({}));
+    assert_eq!(r["action"], "set_beat_markers");
+    assert_eq!(r["history"]["redo"], "set_beat_markers");
+    let detail = h.call("track_detail", json!({ "id": id }));
+    assert_eq!(detail["beat_markers"], original["beat_markers"]);
+    assert_eq!(detail["track"]["bpm"], original["track"]["bpm"]);
+    h.call("redo", json!({}));
+    let detail = h.call("track_detail", json!({ "id": id }));
+    assert_eq!(detail["track"]["bpm"], 124.0);
+
+    // The fixtures have no cover: empty raw response.
+    match h
+        .raw("track_cover", json!({ "id": id, "size": 256 }))
+        .unwrap()
+    {
+        InvokeResponseBody::Raw(b) => assert!(b.is_empty()),
+        other => panic!("expected raw bytes, got {other:?}"),
+    }
 
     // No waveform yet: empty raw response.
     match h.raw("track_waveform", json!({ "id": id })).unwrap() {
@@ -210,6 +234,11 @@ fn track_editing_commands() {
     assert_eq!(
         h.call("list_tracks", json!({})).as_array().unwrap().len(),
         2
+    );
+    h.call("undo", json!({}));
+    assert_eq!(
+        h.call("list_tracks", json!({})).as_array().unwrap().len(),
+        3
     );
 }
 

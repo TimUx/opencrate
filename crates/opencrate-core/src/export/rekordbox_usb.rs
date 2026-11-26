@@ -17,6 +17,7 @@ use rekordcrate::{DeviceExport, PlaylistTreeNodeId, TrackId as PdbTrackId};
 use super::ExportSet;
 use super::anlz::{self, AnlzInput, LABEL_COLORS, nearest};
 use crate::analysis::{self, decode};
+use crate::cover;
 use crate::db::Library;
 use crate::import::util::civil_from_days;
 use crate::import::{ImportedNode, Warning, WarningKind};
@@ -229,16 +230,13 @@ pub fn write(
     Ok(warnings)
 }
 
-/// Finds the cover of a track: the front cover embedded in its tags, else an image file such as
-/// `cover.jpg` in its folder. Embedded images are written to a temporary file (one per distinct
-/// image), since rekordcrate imports artwork from files.
+/// Cover files for rekordcrate, which imports artwork from files: folder covers are used in
+/// place, embedded ones written to a temporary file. One file per distinct image, so tracks with
+/// the same cover share one artwork.
 struct Covers {
     dir: tempfile::TempDir,
     by_content: HashMap<u64, PathBuf>,
 }
-
-/// Image files next to the audio that DJ and music programs use as album cover.
-const FOLDER_COVERS: [&str; 6] = ["cover", "folder", "front", "album", "Cover", "Folder"];
 
 impl Covers {
     fn new() -> Result<Self> {
@@ -249,89 +247,28 @@ impl Covers {
     }
 
     fn source(&mut self, audio: &Path) -> Option<PathBuf> {
-        if let Some(p) = self.embedded(audio) {
-            return Some(p);
-        }
-        let file = folder_cover(audio)?;
-        let data = fs::read(&file).ok()?;
-        self.dedup(&data, || Some(file.clone()))
-    }
-
-    /// One file per distinct image, so tracks with the same cover share one artwork.
-    fn dedup(&mut self, data: &[u8], create: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
         use std::hash::{DefaultHasher, Hash, Hasher};
+        let c = cover::find(audio)?;
         let mut h = DefaultHasher::new();
-        data.hash(&mut h);
+        c.data.hash(&mut h);
         let key = h.finish();
         if let Some(p) = self.by_content.get(&key) {
             return Some(p.clone());
         }
-        let path = create()?;
+        let path = match c.file {
+            Some(f) => f,
+            None => {
+                let p = self
+                    .dir
+                    .path()
+                    .join(format!("cover{}.{}", self.by_content.len(), c.ext));
+                fs::write(&p, &c.data).ok()?;
+                p
+            }
+        };
         self.by_content.insert(key, path.clone());
         Some(path)
     }
-
-    fn embedded(&mut self, audio: &Path) -> Option<PathBuf> {
-        use lofty::file::TaggedFileExt;
-        use lofty::picture::PictureType;
-        let opts = lofty::config::ParseOptions::new().read_properties(false);
-        let tagged = lofty::probe::Probe::open(audio)
-            .ok()?
-            .options(opts)
-            .read()
-            .ok()?;
-        let pics: Vec<&lofty::picture::Picture> =
-            tagged.tags().iter().flat_map(|t| t.pictures()).collect();
-        let pic = pics
-            .iter()
-            .find(|p| p.pic_type() == PictureType::CoverFront)
-            .or_else(|| pics.first())?;
-        let data = pic.data();
-        let ext = image_extension(data)?;
-        let path = self
-            .dir
-            .path()
-            .join(format!("cover{}.{ext}", self.by_content.len()));
-        self.dedup(data, || fs::write(&path, data).ok().map(|()| path.clone()))
-    }
-}
-
-/// File extension for the image formats rekordcrate decodes, from the data's magic bytes.
-fn image_extension(data: &[u8]) -> Option<&'static str> {
-    match data {
-        [0xFF, 0xD8, ..] => Some("jpg"),
-        [0x89, b'P', b'N', b'G', ..] => Some("png"),
-        [b'G', b'I', b'F', ..] => Some("gif"),
-        [
-            b'R',
-            b'I',
-            b'F',
-            b'F',
-            _,
-            _,
-            _,
-            _,
-            b'W',
-            b'E',
-            b'B',
-            b'P',
-            ..,
-        ] => Some("webp"),
-        _ => None,
-    }
-}
-
-fn folder_cover(audio: &Path) -> Option<PathBuf> {
-    let dir = audio.parent()?;
-    for name in FOLDER_COVERS {
-        for ext in ["jpg", "jpeg", "png"] {
-            let p = dir.join(format!("{name}.{ext}"));
-            if p.is_file() {
-                return Some(p);
-            }
-        }
-    }
-    None
 }
 
 fn add_nodes(

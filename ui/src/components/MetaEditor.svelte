@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
+  import { COVER_LARGE, cover } from '../lib/covers.svelte';
   import { cssToRgb, formatDuration, formatKey, rgbToCss } from '../lib/format';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/state.svelte';
@@ -32,6 +33,10 @@
     >
   </header>
   {#if draft}
+    {@const art = cover(draft.id, COVER_LARGE)}
+    <div class="art" class:none={!art}>
+      {#if art}<img src={art} alt={t('col.cover')} />{:else}<span>{t('meta.noCover')}</span>{/if}
+    </div>
     {#if app.selection.length > 1}
       <p class="note">{t('meta.multi', { n: app.selection.length })}</p>
     {/if}
@@ -172,6 +177,28 @@
     border: none;
     color: var(--text-dim);
     cursor: pointer;
+  }
+  .art {
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: 272px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--bg-elev-2);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .art.none {
+    aspect-ratio: auto;
+    height: 64px;
+    color: var(--text-dim);
+    font-size: 12px;
   }
   label,
   .field {

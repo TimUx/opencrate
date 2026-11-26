@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Application state (Svelte 5 runes). Components read from `app` and call its methods; all
 // backend access goes through `api`.
-import { api } from './api';
+import { api, onLibraryEdit } from './api';
 import { harmonicMatches, type KeyNotation } from './format';
+import { t } from './i18n.svelte';
 import type {
   BeatMarker,
   BackendChoice,
   Cue,
+  HistoryInfo,
   LibraryStats,
   Node,
   NodeId,
@@ -14,6 +16,7 @@ import type {
   Track,
   TrackDetail,
   TrackId,
+  UndoResult,
   WaveformData,
 } from './types';
 
@@ -21,6 +24,7 @@ export type View = 'library' | 'import' | 'export' | 'analyze' | 'settings';
 
 export type ColumnId =
   | 'index'
+  | 'cover'
   | 'color'
   | 'title'
   | 'artist'
@@ -36,6 +40,7 @@ export type ColumnId =
 
 export const ALL_COLUMNS: ColumnId[] = [
   'index',
+  'cover',
   'color',
   'title',
   'artist',
@@ -56,6 +61,8 @@ export interface Settings {
   bpmMax: number;
   backend: BackendChoice;
   columns: ColumnId[];
+  /** Widths (px) the user dragged; other columns use their default width. */
+  columnWidths: Partial<Record<ColumnId, number>>;
 }
 
 const SETTINGS_KEY = 'opencrate.settings';
@@ -67,6 +74,7 @@ function loadSettings(): Settings {
     bpmMax: 175,
     backend: 'auto',
     columns: ['index', 'color', 'title', 'artist', 'bpm', 'key', 'duration', 'rating', 'status'],
+    columnWidths: {},
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -111,6 +119,8 @@ class AppState {
   analyzeQueue = $state<{ ids: TrackId[]; overwrite: boolean } | null>(null);
   /** Preselected lists for the export view ("Export this playlist"). */
   exportSelection = $state<NodeId[]>([]);
+  /** What undo/redo would revert next. */
+  history = $state<HistoryInfo>({ undo: null, redo: null });
 
   trackIndex = $derived(new Map(this.tracks.map((t) => [t.id, t])));
 
@@ -168,6 +178,9 @@ class AppState {
             return t.date_added;
           case 'color':
             return t.color ?? -1;
+          case 'cover':
+            // Tracks of one album share a cover.
+            return t.album.toLowerCase();
           case 'status':
             return (t.missing ? 2 : 0) + (t.analyzed_at ? 0 : 1);
           default:
@@ -208,6 +221,37 @@ class AppState {
       this.toast(String(e), 'error');
       return undefined;
     }
+  }
+
+  async refreshHistory() {
+    const h = await api.historyInfo().catch(() => null);
+    if (h) this.history = h;
+  }
+
+  /** Undo (or redo) the last edit and reload what it may have changed. */
+  async undo(redo = false) {
+    const r: UndoResult | undefined = await this.guard(() => (redo ? api.redo() : api.undo()));
+    if (!r) return;
+    this.history = r.history;
+    if (!r.action) {
+      if (!redo) this.toast(t('undo.nothing'));
+      return;
+    }
+    const action = t(`undo.${r.action}` as 'undo.update_track');
+    this.toast(t(redo ? 'undo.redone' : 'undo.undone', { action }));
+    await this.loadAll();
+    const cur = this.current;
+    if (cur) {
+      if (this.trackIndex.has(cur.track.id)) {
+        const detail = await this.guard(() => api.trackDetail(cur.track.id));
+        if (detail) this.current = detail;
+      } else {
+        this.current = null;
+        this.waveform = null;
+      }
+    }
+    const pos = new Set(this.baseRows.map((_, i) => i));
+    this.selection = this.selection.filter((p) => pos.has(p));
   }
 
   async loadAll() {
@@ -307,12 +351,9 @@ class AppState {
     const cur = this.current;
     if (!cur) return;
     await this.guard(async () => {
-      await api.setBeatMarkers(cur.track.id, $state.snapshot(markers));
+      const saved = await api.setBeatMarkers(cur.track.id, $state.snapshot(markers), bpm);
       cur.beat_markers = markers;
-      if (bpm !== cur.track.bpm) {
-        const saved = await api.updateTrack({ ...$state.snapshot(cur.track), bpm });
-        this.replaceTrack(saved);
-      }
+      this.replaceTrack(saved);
     });
   }
 
@@ -361,3 +402,4 @@ class AppState {
 }
 
 export const app = new AppState();
+onLibraryEdit(() => void app.refreshHistory());

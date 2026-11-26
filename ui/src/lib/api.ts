@@ -16,6 +16,7 @@ import type {
   ExportOptions,
   ExportPreview,
   ExportReport,
+  HistoryInfo,
   ImportFormat,
   ImportPreview,
   ImportReport,
@@ -26,6 +27,7 @@ import type {
   Track,
   TrackDetail,
   TrackId,
+  UndoResult,
   WaveformData,
 } from './types';
 
@@ -48,8 +50,14 @@ export interface Backend {
   trackWaveform(id: TrackId): Promise<WaveformData | null>;
   updateTrack(track: Track): Promise<Track>;
   setCues(trackId: TrackId, cues: Cue[]): Promise<Cue[]>;
-  setBeatMarkers(trackId: TrackId, markers: BeatMarker[]): Promise<void>;
+  /** Replaces the grid and sets the track's BPM (one undo step); returns the track. */
+  setBeatMarkers(trackId: TrackId, markers: BeatMarker[], bpm: number | null): Promise<Track>;
   deleteTracks(ids: TrackId[]): Promise<void>;
+  /** Object/data URL of the track's cover (at most `size` px), or null if it has none. */
+  trackCover(id: TrackId, size: number): Promise<string | null>;
+  historyInfo(): Promise<HistoryInfo>;
+  undo(): Promise<UndoResult>;
+  redo(): Promise<UndoResult>;
   defaultMixxxPath(): Promise<string | null>;
   importPreview(format: ImportFormat, path: string): Promise<ImportPreview>;
   importApply(intoFolder: string | null, replaceCues: boolean): Promise<ImportReport>;
@@ -98,8 +106,15 @@ function createTauriBackend(): Backend {
     trackWaveform: async (id) => parseWaveform(await call<ArrayBuffer>('track_waveform', { id })),
     updateTrack: (track) => call('update_track', { track }),
     setCues: (trackId, cues) => call('set_cues', { trackId, cues }),
-    setBeatMarkers: (trackId, markers) => call('set_beat_markers', { trackId, markers }),
+    setBeatMarkers: (trackId, markers, bpm) => call('set_beat_markers', { trackId, markers, bpm }),
     deleteTracks: (ids) => call('delete_tracks', { ids }),
+    trackCover: async (id, size) => {
+      const buf = await call<ArrayBuffer>('track_cover', { id, size });
+      return buf.byteLength ? URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' })) : null;
+    },
+    historyInfo: () => call('history_info'),
+    undo: () => call('undo'),
+    redo: () => call('redo'),
     defaultMixxxPath: () => call('default_mixxx_path'),
     importPreview: (format, path) => call('import_preview', { format, path }),
     importApply: (intoFolder, replaceCues) => call('import_apply', { intoFolder, replaceCues }),
@@ -123,4 +138,43 @@ function createTauriBackend(): Backend {
   };
 }
 
-export const api: Backend = isTauri() ? createTauriBackend() : createMockBackend();
+/** Calls that change the library (and with it the undo history). */
+const EDITS = [
+  'createNode',
+  'renameNode',
+  'moveNode',
+  'deleteNode',
+  'addTracksToNode',
+  'removeTracksFromNode',
+  'setNodeTracks',
+  'updateTrack',
+  'setCues',
+  'setBeatMarkers',
+  'deleteTracks',
+  'importApply',
+  'analyzeTracks',
+] as const satisfies (keyof Backend)[];
+
+let editListener: (() => void) | null = null;
+
+/** `cb` runs after every call that changes the library (successful or not). */
+export function onLibraryEdit(cb: () => void) {
+  editListener = cb;
+}
+
+function notifyingEdits(b: Backend): Backend {
+  const out = { ...b } as unknown as Record<string, unknown>;
+  for (const name of EDITS) {
+    const f = b[name] as (...args: unknown[]) => Promise<unknown>;
+    out[name] = async (...args: unknown[]) => {
+      try {
+        return await f(...args);
+      } finally {
+        editListener?.();
+      }
+    };
+  }
+  return out as unknown as Backend;
+}
+
+export const api: Backend = notifyingEdits(isTauri() ? createTauriBackend() : createMockBackend());

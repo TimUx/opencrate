@@ -43,6 +43,11 @@
       requestAnimationFrame(() => document.getElementById('track-search')?.focus());
       return;
     }
+    if (mod && !typing(e) && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+      e.preventDefault();
+      void app.undo(e.key.toLowerCase() === 'y' || e.shiftKey);
+      return;
+    }
     if (mod && e.key.toLowerCase() === 'i') {
       e.preventDefault();
       app.metaOpen = !app.metaOpen;
@@ -119,6 +124,24 @@
           >⚠ {t('status.missingCount', { n: app.stats.missing })}</span
         >{/if}
     {/if}
+    <span class="undo">
+      <button
+        disabled={!app.history.undo}
+        onclick={() => app.undo()}
+        title={app.history.undo
+          ? t('undo.undoHint', { action: t(`undo.${app.history.undo}` as 'undo.update_track') })
+          : t('undo.undo')}
+        aria-label={t('undo.undo')}>↶</button
+      >
+      <button
+        disabled={!app.history.redo}
+        onclick={() => app.undo(true)}
+        title={app.history.redo
+          ? t('undo.redoHint', { action: t(`undo.${app.history.redo}` as 'undo.update_track') })
+          : t('undo.redo')}
+        aria-label={t('undo.redo')}>↷</button
+      >
+    </span>
     <span class="spacer"></span>
     {#if api.demo}<span>{t('status.browser')}</span>{/if}
     {#if device}<span title={device.driver}>{t('status.compute')}: {device.name}</span>{/if}
@@ -180,6 +203,19 @@
   }
   .warn {
     color: #ffb347;
+  }
+  .undo button {
+    background: none;
+    border: none;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 15px;
+    padding: 0 4px;
+  }
+  .undo button:disabled {
+    color: var(--text-dim);
+    opacity: 0.4;
+    cursor: default;
   }
   .metabtn {
     background: none;

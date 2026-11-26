@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use opencrate_core::Library;
 use opencrate_core::analysis::{self, AnalysisOptions, BackendChoice, StoreOptions};
 use opencrate_core::compute::{self, DeviceInfo};
+use opencrate_core::db::{History, HistoryInfo};
 use opencrate_core::export::{self, ExportOptions, ExportSummary};
 use opencrate_core::import::{self, ImportOptions, ImportSummary, ImportedLibrary, Warning};
 use opencrate_core::key::{Key, KeyNotation};
@@ -34,6 +35,8 @@ pub struct AppState {
     job: Mutex<Option<Arc<AtomicBool>>>,
     /// Last import preview, applied by `import_apply`.
     pending_import: Mutex<Option<ImportedLibrary>>,
+    /// Undo/redo of edits made through `lib`. Lock order: `lib`, then `history`.
+    history: Mutex<History>,
 }
 
 impl AppState {
@@ -46,11 +49,35 @@ impl AppState {
             path,
             job: Mutex::new(None),
             pending_import: Mutex::new(None),
+            history: Mutex::new(History::new()),
         })
     }
 
     fn lib(&self) -> MutexGuard<'_, Library> {
         self.lib.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn history(&self) -> MutexGuard<'_, History> {
+        self.history.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Runs an undoable edit (see `History::record`).
+    fn edit<T>(
+        &self,
+        action: &str,
+        key: Option<i64>,
+        f: impl FnOnce(&Library) -> opencrate_core::Result<T>,
+    ) -> CmdResult<T> {
+        let lib = self.lib();
+        self.history().record(&lib, action, key, f).map_err(err)
+    }
+
+    /// Forgets the undo history after changes that are not undoable (imports, analysis).
+    fn clear_history(&self) {
+        let lib = self.lib();
+        if let Err(e) = self.history().clear(&lib) {
+            tracing::warn!("clearing the undo history failed: {e}");
+        }
     }
 
     /// Registers a new job; fails if one is already running.
@@ -146,12 +173,14 @@ pub fn create_node(
     name: String,
     kind: NodeKind,
 ) -> CmdResult<NodeId> {
-    state.lib().create_node(parent, &name, kind).map_err(err)
+    state.edit("create_node", None, |lib| {
+        lib.create_node(parent, &name, kind)
+    })
 }
 
 #[tauri::command]
 pub fn rename_node(state: State<'_, AppState>, id: NodeId, name: String) -> CmdResult<()> {
-    state.lib().rename_node(id, &name).map_err(err)
+    state.edit("rename_node", Some(id), |lib| lib.rename_node(id, &name))
 }
 
 #[tauri::command]
@@ -161,12 +190,12 @@ pub fn move_node(
     parent: Option<NodeId>,
     index: usize,
 ) -> CmdResult<()> {
-    state.lib().move_node(id, parent, index).map_err(err)
+    state.edit("move_node", None, |lib| lib.move_node(id, parent, index))
 }
 
 #[tauri::command]
 pub fn delete_node(state: State<'_, AppState>, id: NodeId) -> CmdResult<()> {
-    state.lib().delete_node(id).map_err(err)
+    state.edit("delete_node", None, |lib| lib.delete_node(id))
 }
 
 #[tauri::command]
@@ -175,7 +204,9 @@ pub fn add_tracks_to_node(
     id: NodeId,
     tracks: Vec<TrackId>,
 ) -> CmdResult<()> {
-    state.lib().add_tracks_to_node(id, &tracks).map_err(err)
+    state.edit("add_tracks_to_node", None, |lib| {
+        lib.add_tracks_to_node(id, &tracks)
+    })
 }
 
 #[tauri::command]
@@ -184,10 +215,9 @@ pub fn remove_tracks_from_node(
     id: NodeId,
     tracks: Vec<TrackId>,
 ) -> CmdResult<()> {
-    state
-        .lib()
-        .remove_tracks_from_node(id, &tracks)
-        .map_err(err)
+    state.edit("remove_tracks_from_node", None, |lib| {
+        lib.remove_tracks_from_node(id, &tracks)
+    })
 }
 
 #[tauri::command]
@@ -196,7 +226,9 @@ pub fn set_node_tracks(
     id: NodeId,
     tracks: Vec<TrackId>,
 ) -> CmdResult<()> {
-    state.lib().set_node_tracks(id, &tracks).map_err(err)
+    state.edit("set_node_tracks", None, |lib| {
+        lib.set_node_tracks(id, &tracks)
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -251,22 +283,25 @@ pub fn track_waveform(state: State<'_, AppState>, id: TrackId) -> CmdResult<taur
 /// kept from the database.
 #[tauri::command]
 pub fn update_track(state: State<'_, AppState>, track: Track) -> CmdResult<Track> {
-    let lib = state.lib();
-    let mut t = lib.track(track.id).map_err(err)?.ok_or("track not found")?;
-    t.title = track.title;
-    t.artist = track.artist;
-    t.album = track.album;
-    t.genre = track.genre;
-    t.comment = track.comment;
-    t.year = track.year;
-    t.track_no = track.track_no;
-    t.rating = track.rating.min(5);
-    t.color = track.color;
-    t.key = track.key;
-    t.bpm = track.bpm;
-    t.bpm_locked = track.bpm_locked;
-    lib.update_track(&t).map_err(err)?;
-    Ok(t)
+    state.edit("update_track", Some(track.id), |lib| {
+        let mut t = lib
+            .track(track.id)?
+            .ok_or(opencrate_core::Error::NotFound("track", track.id))?;
+        t.title = track.title;
+        t.artist = track.artist;
+        t.album = track.album;
+        t.genre = track.genre;
+        t.comment = track.comment;
+        t.year = track.year;
+        t.track_no = track.track_no;
+        t.rating = track.rating.min(5);
+        t.color = track.color;
+        t.key = track.key;
+        t.bpm = track.bpm;
+        t.bpm_locked = track.bpm_locked;
+        lib.update_track(&t)?;
+        Ok(t)
+    })
 }
 
 #[tauri::command]
@@ -275,33 +310,101 @@ pub fn set_cues(
     track_id: TrackId,
     cues: Vec<Cue>,
 ) -> CmdResult<Vec<Cue>> {
-    let lib = state.lib();
-    lib.set_cues(track_id, &cues).map_err(err)?;
-    lib.cues(track_id).map_err(err)
+    state.edit("set_cues", None, |lib| {
+        lib.set_cues(track_id, &cues)?;
+        lib.cues(track_id)
+    })
 }
 
+/// Replaces the beat grid and sets the track's BPM to `bpm`, as one undo step.
 #[tauri::command]
 pub fn set_beat_markers(
     state: State<'_, AppState>,
     track_id: TrackId,
     markers: Vec<BeatMarker>,
-) -> CmdResult<()> {
-    state
-        .lib()
-        .set_beat_markers(track_id, &markers)
-        .map_err(err)
+    bpm: Option<f64>,
+) -> CmdResult<Track> {
+    state.edit("set_beat_markers", Some(track_id), |lib| {
+        lib.set_beat_markers(track_id, &markers)?;
+        let mut t = lib
+            .track(track_id)?
+            .ok_or(opencrate_core::Error::NotFound("track", track_id))?;
+        if t.bpm != bpm {
+            t.bpm = bpm;
+            lib.update_track(&t)?;
+        }
+        Ok(t)
+    })
 }
 
 #[tauri::command]
 pub fn delete_tracks(state: State<'_, AppState>, ids: Vec<TrackId>) -> CmdResult<()> {
-    let lib = state.lib();
-    lib.transaction(|lib| {
+    state.edit("delete_tracks", None, |lib| {
         for id in &ids {
             lib.delete_track(*id)?;
         }
         Ok(())
     })
-    .map_err(err)
+}
+
+/// The track's cover scaled to at most `size` × `size` pixels, as JPEG bytes; empty when the
+/// track has none.
+#[tauri::command]
+pub async fn track_cover(
+    state: State<'_, AppState>,
+    id: TrackId,
+    size: u32,
+) -> CmdResult<tauri::ipc::Response> {
+    let path = state
+        .lib()
+        .track(id)
+        .map_err(err)?
+        .ok_or("track not found")?
+        .path;
+    let size = size.clamp(16, 1024);
+    let jpeg = tauri::async_runtime::spawn_blocking(move || {
+        opencrate_core::cover::thumbnail(Path::new(&path), size)
+    })
+    .await
+    .map_err(err)?;
+    Ok(tauri::ipc::Response::new(jpeg.unwrap_or_default()))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Undo
+
+#[derive(Serialize)]
+pub struct UndoResult {
+    /// The action that was undone/redone, `None` if there was nothing to do.
+    action: Option<String>,
+    history: HistoryInfo,
+}
+
+#[tauri::command]
+pub fn history_info(state: State<'_, AppState>) -> HistoryInfo {
+    state.history().info()
+}
+
+#[tauri::command]
+pub fn undo(state: State<'_, AppState>) -> CmdResult<UndoResult> {
+    let lib = state.lib();
+    let mut h = state.history();
+    let action = h.undo(&lib).map_err(err)?;
+    Ok(UndoResult {
+        action,
+        history: h.info(),
+    })
+}
+
+#[tauri::command]
+pub fn redo(state: State<'_, AppState>) -> CmdResult<UndoResult> {
+    let lib = state.lib();
+    let mut h = state.history();
+    let action = h.redo(&lib).map_err(err)?;
+    Ok(UndoResult {
+        action,
+        history: h.info(),
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -374,7 +477,9 @@ pub fn import_apply(
         into_folder: into_folder.filter(|s| !s.trim().is_empty()),
         replace_cues,
     };
-    import::apply(&state.lib(), &imported, &opts).map_err(err)
+    let report = import::apply(&state.lib(), &imported, &opts).map_err(err);
+    state.clear_history();
+    report
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -466,6 +571,8 @@ pub async fn analyze_tracks<R: Runtime>(
     })
     .await;
     state.end_job();
+    // Analysis wrote through its own connection; older undo steps could conflict with it.
+    state.clear_history();
     result.map_err(err)?.map_err(err)
 }
 

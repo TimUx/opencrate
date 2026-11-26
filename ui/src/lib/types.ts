@@ -227,3 +227,15 @@ export interface AnalysisReport {
   failed: [string, string][];
   cancelled: boolean;
 }
+
+/** What Ctrl+Z / Ctrl+Shift+Z would undo/redo (backend action names, see `undo.*` messages). */
+export interface HistoryInfo {
+  undo: string | null;
+  redo: string | null;
+}
+
+export interface UndoResult {
+  /** The action that was undone/redone, null if there was nothing to do. */
+  action: string | null;
+  history: HistoryInfo;
+}
