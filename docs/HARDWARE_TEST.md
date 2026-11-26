@@ -31,7 +31,7 @@ Mixxx-Bibliothek.
    ```
 
 5. **USB-Stick**: leer, **FAT32** (alle CDJs) oder exFAT (CDJ-3000 und neuer). Er erscheint z. B.
-   unter `/media/timo/STICK` – unten `STICK` durch den echten Namen ersetzen.
+   unter `/media/$USER/STICK` – unten `STICK` durch den echten Namen ersetzen.
 
 ## 1. Import
 
@@ -49,7 +49,7 @@ Serato schreibt seine Daten in die kopierten Dateien unter `Music/`; ein später
 Engine-Export würde diese Dateien erneut kopieren und damit die Serato-Daten entfernen.
 
 ```bash
-STICK=/media/timo/STICK
+STICK=/media/$USER/STICK
 P="--playlist Party --playlist Rock"
 $B export traktor       --out $STICK --target-os windows --volume E: --copy-files $P
 $B export rekordbox-usb --out $STICK --copy-files $P
