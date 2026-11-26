@@ -1,6 +1,6 @@
 # Roadmap
 
-Legend: ✅ done · 🚧 in progress · ⬜ open
+Legend: ✅ done · 🚧 in progress · ⬜ open · ⏸ deferred
 
 ## Phase 1 – Scaffold ✅
 
@@ -106,4 +106,9 @@ Legend: ✅ done · 🚧 in progress · ⬜ open
 - ✅ Rekordbox USB for CDJs/XDJs: `export.pdb` via rekordcrate (pinned commit), own ANLZ writer (path, beat grid, hot/memory cues with names and colours, monochrome + colour waveforms), files under `/Contents`, refuses foreign exports; checked with rekordcrate's readers
 - 🚧 Hardware test: guide in docs/HARDWARE_TEST.md
 - ⬜ Rekordbox USB: test on real players; VBR seek index (`PVBR`), colour preview (`PWV4`), artwork
-- ⬜ Device Library Plus / OneLibrary (newer players)
+- ⏸ Device Library Plus / OneLibrary (`PIONEER/rekordbox/exportLibrary.db`, read by CDJ-3000X, XDJ-AZ, OPUS-QUAD, OMNIS-DUO and the CDJ-3000 from firmware 3.15) – **deferred** (decided 2026-11-26). Findings:
+  - The database is SQLite encrypted with SQLCipher 4, using one fixed AlphaTheta key for every device.
+  - pyrekordbox (MIT) ships that key obfuscated; libdjinterop deliberately does not.
+  - OpenCrate does not want to ship it either.
+  - The rest would be straightforward: the schema is in libdjinterop's test data (`testdata/ref/onelibrary/v1/exportLibrary.db.sql`), the ANLZ files and `/Contents` are shared with the existing USB export, and writing would use rusqlite's `bundled-sqlcipher-vendored-openssl`.
+  - Revisit if a key-free way appears, or with a key the user supplies.
