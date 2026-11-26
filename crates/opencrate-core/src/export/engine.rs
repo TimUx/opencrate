@@ -35,8 +35,62 @@ use crate::{Error, Result};
 pub const LIBRARY_DIR: &str = "Engine Library";
 pub const DATABASE: &str = "Engine Library/Database2/m.db";
 pub const MARKER: &str = "Engine Library/OPENCRATE.txt";
-pub const SCHEMA_VERSION: (i64, i64, i64) = (3, 0, 2);
-const SCHEMA: &str = include_str!("engine_schema.sql");
+
+/// An Engine DJ "Database2" schema and the Engine versions that use it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EngineSchema {
+    pub version: &'static str,
+    pub engine: &'static str,
+    sql: &'static str,
+}
+
+macro_rules! schema {
+    ($v:literal, $engine:literal) => {
+        EngineSchema {
+            version: $v,
+            engine: $engine,
+            sql: include_str!(concat!("engine_schema/", $v, ".sql")),
+        }
+    };
+}
+
+/// All supported schemas, oldest first (generated from libdjinterop, see `engine_schema/`).
+pub const SCHEMAS: [EngineSchema; 10] = [
+    schema!("2.18.0", "Engine DJ 2.0 – 2.1"),
+    schema!("2.20.1", "Engine DJ 2.2 – 2.3"),
+    schema!("2.20.2", "Engine DJ 2.4"),
+    schema!("2.20.3", "Engine DJ 3.0"),
+    schema!("2.21.0", "Engine DJ 3.1 – 3.4"),
+    schema!("2.21.1", "Engine DJ 4.0.0"),
+    schema!("2.21.2", "Engine DJ 4.0.1"),
+    schema!("3.0.0", "Engine DJ 4.1 – 4.2"),
+    schema!("3.0.1", "Engine DJ 4.3"),
+    schema!("3.0.2", "Engine DJ 4.5 / 5.x"),
+];
+pub const DEFAULT_SCHEMA: &str = "3.0.2";
+
+/// Looks up a schema by version (`3.0.2`), default when `None`.
+pub fn schema(version: Option<&str>) -> Result<&'static EngineSchema> {
+    let v = version.unwrap_or(DEFAULT_SCHEMA).trim();
+    SCHEMAS.iter().find(|s| s.version == v).ok_or_else(|| {
+        let known: Vec<&str> = SCHEMAS.iter().map(|s| s.version).collect();
+        Error::Invalid(format!(
+            "unknown Engine database schema {v} (known: {})",
+            known.join(", ")
+        ))
+    })
+}
+
+impl EngineSchema {
+    fn numbers(&self) -> [i64; 3] {
+        let mut n = self.version.split('.').map(|x| x.parse().unwrap_or(0));
+        [
+            n.next().unwrap_or(0),
+            n.next().unwrap_or(0),
+            n.next().unwrap_or(0),
+        ]
+    }
+}
 
 /// Overview waveform: always 1024 points.
 const OVERVIEW_SIZE: usize = 1024;
@@ -61,6 +115,7 @@ pub fn check_target(root: &Path) -> Result<()> {
 pub struct EngineOptions {
     /// Lock the beat grid of tracks that have one.
     pub grid_lock: bool,
+    pub schema: &'static EngineSchema,
     pub now: i64,
 }
 
@@ -85,27 +140,31 @@ pub fn write(
     let tmp = tempfile::NamedTempFile::new_in(&db_dir)?;
     {
         let mut conn = Connection::open(tmp.path())?;
-        conn.execute_batch(SCHEMA)?;
+        conn.execute_batch(opts.schema.sql)?;
         let uuid = uuid_v4();
+        let [major, minor, patch] = opts.schema.numbers();
         conn.execute(
             "INSERT INTO Information (uuid, schemaVersionMajor, schemaVersionMinor, \
              schemaVersionPatch, currentPlayedIndiciator, lastRekordBoxLibraryImportReadCounter) \
              VALUES (?, ?, ?, ?, ?, NULL)",
-            params![
-                uuid,
-                SCHEMA_VERSION.0,
-                SCHEMA_VERSION.1,
-                SCHEMA_VERSION.2,
-                random_u64() as i64
-            ],
+            params![uuid, major, minor, patch, random_u64() as i64],
         )?;
         // libdjinterop's "no album art" row, referenced by albumArtId = 1.
         conn.execute("INSERT INTO AlbumArt VALUES (1, '', NULL)", [])?;
 
         let tx = conn.transaction()?;
+        let layout = Layout::read(&tx)?;
         let mut ids = Vec::with_capacity(set.tracks.len());
         for et in &set.tracks {
-            ids.push(add_track(&tx, et, lib, &uuid, opts, &mut warnings)?);
+            ids.push(add_track(
+                &tx,
+                &layout,
+                et,
+                lib,
+                &uuid,
+                opts,
+                &mut warnings,
+            )?);
         }
         let mut stamp = opts.now;
         add_nodes(&tx, &set.nodes, 0, &ids, &uuid, &mut stamp, &mut warnings)?;
@@ -150,14 +209,41 @@ fn timestamp_text(unix: i64) -> String {
     )
 }
 
+/// Which columns this schema's `Track` table has, and whether the performance data lives in a
+/// separate `PerformanceData` table (schema 3) or in `Track` itself (schema 2).
+struct Layout {
+    track_columns: HashSet<String>,
+    performance_table: bool,
+}
+
+impl Layout {
+    fn read(tx: &rusqlite::Transaction<'_>) -> Result<Self> {
+        let mut stmt = tx.prepare("SELECT name FROM pragma_table_info('Track')")?;
+        let track_columns = stmt
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let performance_table = tx.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'PerformanceData'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )? > 0;
+        Ok(Self {
+            track_columns,
+            performance_table,
+        })
+    }
+}
+
 fn add_track(
     tx: &rusqlite::Transaction<'_>,
+    layout: &Layout,
     et: &ExportTrack,
     lib: Option<&Library>,
     uuid: &str,
     opts: &EngineOptions,
     warnings: &mut Vec<Warning>,
 ) -> Result<i64> {
+    use rusqlite::types::Value;
     let t = &et.track;
     let local = Path::new(&t.path);
     let probe = decode::probe(local).ok();
@@ -174,7 +260,6 @@ fn add_track(
     let file_size = t
         .file_size
         .or_else(|| fs::metadata(local).ok().map(|m| m.len()));
-    let path = library_path(et);
     let filename = et.target.file.clone();
     let file_type = filename
         .rsplit_once('.')
@@ -186,7 +271,14 @@ fn add_track(
     } else {
         t.title.clone()
     };
-    let opt = |s: &str| (!s.is_empty()).then(|| s.to_string());
+    let text = |s: &str| {
+        if s.is_empty() {
+            Value::Null
+        } else {
+            Value::Text(s.to_string())
+        }
+    };
+    let int = |v: Option<i64>| v.map_or(Value::Null, Value::Integer);
     let added = if t.date_added > 0 {
         t.date_added
     } else {
@@ -194,43 +286,6 @@ fn add_track(
     };
     let created = t.file_mtime.unwrap_or(added);
     let locked = (opts.grid_lock || t.bpm_locked) && !et.beat_markers.is_empty();
-
-    tx.execute(
-        "INSERT INTO Track (playOrder, length, bpm, year, path, filename, bitrate, bpmAnalyzed, \
-         albumArtId, fileBytes, title, artist, album, genre, comment, label, composer, remixer, \
-         key, rating, albumArt, timeLastPlayed, isPlayed, fileType, isAnalyzed, dateCreated, \
-         dateAdded, isAvailable, isMetadataOfPackedTrackChanged, \
-         isPerfomanceDataOfPackedTrackChanged, playedIndicator, isMetadataImported, \
-         pdbImportKey, streamingSource, uri, isBeatGridLocked, originDatabaseUuid, \
-         originTrackId, streamingFlags, explicitLyrics, lastEditTime, albumArtSourceHash) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL, NULL, \
-         0, ?, 1, ?, ?, 1, 0, 0, NULL, 1, 0, NULL, NULL, ?, ?, 0, 0, 0, ?, NULL)",
-        params![
-            t.track_no,
-            duration.round() as i64,
-            bpm.map(|b| b as i64),
-            t.year,
-            path,
-            filename,
-            t.bitrate,
-            bpm,
-            file_size.map(|s| s as i64),
-            title,
-            opt(&t.artist),
-            opt(&t.album),
-            opt(&t.genre),
-            opt(&t.comment),
-            t.key.map(engine_key),
-            i64::from(t.rating.min(5)) * 20,
-            file_type,
-            created,
-            added,
-            locked,
-            uuid,
-            opts.now,
-        ],
-    )?;
-    let id = tx.last_insert_rowid();
 
     let waveform = waveform_for(et, lib, warnings);
     if et.beat_markers.is_empty() {
@@ -246,18 +301,86 @@ fn add_track(
         ));
     }
     let key = t.key.map_or(0, engine_key) as i32;
+    let performance: Vec<(&str, Value)> = vec![
+        ("trackData", Value::Blob(track_data(rate, samples, key))),
+        (
+            "overviewWaveFormData",
+            Value::Blob(overview(waveform.as_ref(), samples, rate)),
+        ),
+        (
+            "beatData",
+            Value::Blob(beat_data(&et.beat_markers, rate, samples)),
+        ),
+        ("quickCues", Value::Blob(quick_cues(&et.cues, rate))),
+        ("loops", Value::Blob(loops(&et.cues, rate))),
+        ("activeOnLoadLoops", Value::Integer(0)),
+    ];
+
+    // Columns as libdjinterop writes them; those a schema does not have are left out.
+    let mut columns: Vec<(&str, Value)> = vec![
+        ("playOrder", int(t.track_no.map(i64::from))),
+        ("length", Value::Integer(duration.round() as i64)),
+        ("bpm", int(bpm.map(|b| b as i64))),
+        ("year", int(t.year.map(i64::from))),
+        ("path", Value::Text(library_path(et))),
+        ("filename", Value::Text(filename)),
+        ("bitrate", int(t.bitrate.map(i64::from))),
+        ("bpmAnalyzed", bpm.map_or(Value::Null, Value::Real)),
+        ("albumArtId", Value::Integer(1)),
+        ("fileBytes", int(file_size.map(|s| s as i64))),
+        ("title", Value::Text(title)),
+        ("artist", text(&t.artist)),
+        ("album", text(&t.album)),
+        ("genre", text(&t.genre)),
+        ("comment", text(&t.comment)),
+        ("key", int(t.key.map(engine_key))),
+        ("rating", Value::Integer(i64::from(t.rating.min(5)) * 20)),
+        ("isPlayed", Value::Integer(0)),
+        ("fileType", Value::Text(file_type)),
+        ("isAnalyzed", Value::Integer(1)),
+        ("dateCreated", Value::Integer(created)),
+        ("dateAdded", Value::Integer(added)),
+        ("isAvailable", Value::Integer(1)),
+        ("isMetadataOfPackedTrackChanged", Value::Integer(0)),
+        ("isPerfomanceDataOfPackedTrackChanged", Value::Integer(0)),
+        ("isMetadataImported", Value::Integer(1)),
+        ("pdbImportKey", Value::Integer(0)),
+        ("isBeatGridLocked", Value::Integer(i64::from(locked))),
+        ("originDatabaseUuid", Value::Text(uuid.to_string())),
+        ("originTrackId", Value::Integer(0)),
+        ("streamingFlags", Value::Integer(0)),
+        ("explicitLyrics", Value::Integer(0)),
+        ("lastEditTime", Value::Integer(opts.now)),
+    ];
+    if !layout.performance_table {
+        columns.extend(performance.iter().cloned());
+    }
+    columns.retain(|(c, _)| layout.track_columns.contains(*c));
+    let names: Vec<&str> = columns.iter().map(|c| c.0).collect();
+    let sql = format!(
+        "INSERT INTO Track ({}) VALUES ({})",
+        names.join(", "),
+        vec!["?"; names.len()].join(", ")
+    );
     tx.execute(
-        "UPDATE PerformanceData SET trackData = ?, overviewWaveFormData = ?, beatData = ?, \
-         quickCues = ?, loops = ?, activeOnLoadLoops = 0 WHERE trackId = ?",
-        params![
-            track_data(rate, samples, key),
-            overview(waveform.as_ref(), samples, rate),
-            beat_data(&et.beat_markers, rate, samples),
-            quick_cues(&et.cues, rate),
-            loops(&et.cues, rate),
-            id
-        ],
+        &sql,
+        rusqlite::params_from_iter(columns.into_iter().map(|c| c.1)),
     )?;
+    let id = tx.last_insert_rowid();
+
+    if layout.performance_table {
+        // The schema's trigger has created the row.
+        let sets: Vec<String> = performance.iter().map(|c| format!("{} = ?", c.0)).collect();
+        let mut values: Vec<Value> = performance.into_iter().map(|c| c.1).collect();
+        values.push(Value::Integer(id));
+        tx.execute(
+            &format!(
+                "UPDATE PerformanceData SET {} WHERE trackId = ?",
+                sets.join(", ")
+            ),
+            rusqlite::params_from_iter(values),
+        )?;
+    }
     Ok(id)
 }
 
@@ -561,6 +684,20 @@ fn uuid_v4() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_app_offers_every_schema() {
+        let view = include_str!("../../../../ui/src/components/ExportView.svelte");
+        for s in SCHEMAS {
+            assert!(
+                view.contains(&format!("id: '{}', label: '{}'", s.version, s.engine)),
+                "ExportView.svelte lacks {} ({})",
+                s.version,
+                s.engine
+            );
+        }
+        assert!(schema(None).unwrap().version == DEFAULT_SCHEMA);
+    }
 
     #[test]
     fn keys_follow_the_circle_of_fifths() {

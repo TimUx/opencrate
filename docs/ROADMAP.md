@@ -102,7 +102,8 @@ Legend: ✅ done · 🚧 in progress · ⬜ open · ⏸ deferred
 - ✅ Serato export: `Serato Markers2`, `Serato Markers_` and `Serato BeatGrid` in MP3/AIFF (GEOB), M4A (freeform atoms) and FLAC (Vorbis comments) via lofty; `_Serato_/database V2` and crates (folders as sub-crates) on the drive; tags only in copies unless the originals are explicitly allowed; MP3 timing offset; refuses foreign `_Serato_` folders
 - ⬜ Serato: test in Serato DJ. Not planned: `Serato Overview`/`Autotags` (Serato's own analysis fills them; a wrong auto-gain would be harmful), Ogg Vorbis (format undocumented)
 - ✅ Engine DJ export: new `Engine Library/Database2/m.db`, schema 3.0.2 (Engine DJ 4.5/5.x) generated from libdjinterop and checked against real empty databases; tracks, performance data (beat grid, 8 hot cues, 8 loops, main cue, overview waveform), nested playlists; refuses foreign Engine libraries
-- ⬜ Engine DJ: test on players; older schemas (2.x for firmware before 4.1); album art; MP3 offset check
+- ✅ Engine DJ: all Database2 schemas 2.18.0 – 3.0.2 (Engine 2.0 – 5.x) selectable, each checked against real Engine databases
+- ⬜ Engine DJ: test on players; album art (format unknown, no reference); MP3 offset check
 - ✅ Rekordbox USB for CDJs/XDJs: `export.pdb` via rekordcrate (pinned commit), own ANLZ writer (path, beat grid, hot/memory cues with names and colours, monochrome + colour waveforms), files under `/Contents`, refuses foreign exports; checked with rekordcrate's readers
 - 🚧 Hardware test: guide in docs/HARDWARE_TEST.md
 - ✅ Rekordbox USB: artwork (embedded cover or cover file in the folder → `PIONEER/Artwork`)

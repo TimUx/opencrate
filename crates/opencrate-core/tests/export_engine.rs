@@ -415,3 +415,75 @@ fn refuses_a_foreign_engine_library() {
         b"theirs"
     );
 }
+
+/// Every supported schema: database version, track rows, performance data (in `PerformanceData`
+/// for schema 3, in `Track` for schema 2) and playlists.
+#[test]
+fn every_schema_is_written_and_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let (lib, _) = library(dir.path());
+    for schema in export::engine::SCHEMAS {
+        let drive = dir.path().join(format!("drive-{}", schema.version));
+        fs::create_dir_all(&drive).unwrap();
+        let mut o = options(&drive);
+        o.engine_schema = Some(schema.version.to_string());
+        let plan = export::plan(&lib, &o).unwrap();
+        export::execute_with_library(&plan, Some(&lib), &mut |_| true).unwrap();
+
+        let db = Connection::open(drive.join("Engine Library/Database2/m.db")).unwrap();
+        let v: String = db
+            .query_row(
+                "SELECT schemaVersionMajor || '.' || schemaVersionMinor || '.' || \
+                 schemaVersionPatch FROM Information",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(v, schema.version);
+        let v3: bool = db
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'PerformanceData'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap()
+            > 0;
+        assert_eq!(v3, schema.version.starts_with('3'), "{}", schema.version);
+        let sql = if v3 {
+            "SELECT p.quickCues, p.beatData FROM Track t JOIN PerformanceData p \
+             ON p.trackId = t.id WHERE t.fileType = 'mp3'"
+        } else {
+            "SELECT quickCues, beatData FROM Track WHERE fileType = 'mp3'"
+        };
+        let (quick, beats): (Vec<u8>, Vec<u8>) = db
+            .query_row(sql, [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        let (cues, _) = quick_cues(&quick);
+        assert_eq!(cues[0].0, "Drop", "{}", schema.version);
+        assert_eq!(cues[0].1, 0.5 * 44_100.0);
+        assert_eq!(beat_data(&beats).2.len(), 2);
+        let n: i64 = db
+            .query_row("SELECT COUNT(*) FROM Track", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 2);
+        let entities: i64 = db
+            .query_row("SELECT COUNT(*) FROM PlaylistEntity", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(entities, 4, "{}", schema.version);
+        assert_eq!(
+            db.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))
+                .unwrap(),
+            "ok"
+        );
+        let readme = fs::read_to_string(drive.join("OpenCrate/README.txt")).unwrap();
+        assert!(readme.contains(schema.version), "{readme}");
+    }
+    let mut o = options(&dir.path().join("x"));
+    o.engine_schema = Some("9.9.9".into());
+    assert!(
+        export::plan(&lib, &o)
+            .unwrap_err()
+            .to_string()
+            .contains("9.9.9")
+    );
+}

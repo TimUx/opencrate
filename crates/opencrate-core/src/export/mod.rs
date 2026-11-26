@@ -134,6 +134,10 @@ pub struct ExportOptions {
     /// drive). Off by default: OpenCrate only changes copies.
     #[serde(default)]
     pub serato_tag_originals: bool,
+    /// Engine DJ: database schema version (`3.0.2`, `2.21.0` …, see `engine::SCHEMAS`);
+    /// `None` = the newest.
+    #[serde(default)]
+    pub engine_schema: Option<String>,
 }
 
 impl ExportOptions {
@@ -154,6 +158,7 @@ impl ExportOptions {
             m3u_relative: None,
             mp3_offset_ms: 0.0,
             serato_tag_originals: false,
+            engine_schema: None,
         }
     }
 }
@@ -258,6 +263,7 @@ pub fn plan(lib: &Library, opts: &ExportOptions) -> Result<ExportPlan> {
     if opts.format == ExportFormat::EngineDj {
         // Engine stores paths relative to `Engine Library/` on the drive.
         engine::check_target(&opts.out_dir)?;
+        engine::schema(opts.engine_schema.as_deref())?;
         opts.target_os = TargetOs::Linux;
         opts.volume = Some(String::new());
     }
@@ -532,6 +538,7 @@ pub fn execute_with_library(
         ExportFormat::EngineDj => {
             let eo = engine::EngineOptions {
                 grid_lock: opts.analysis_lock,
+                schema: engine::schema(opts.engine_schema.as_deref())?,
                 now,
             };
             let warnings = engine::write(&plan.set, lib, &opts.out_dir, &eo)?;

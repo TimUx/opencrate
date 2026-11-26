@@ -42,6 +42,20 @@
   let analysisLock = $state(true);
   let mp3Offset = $state(0);
   let tagOriginals = $state(false);
+  // Mirrors opencrate_core::export::engine::SCHEMAS (newest first).
+  const ENGINE_SCHEMAS: { id: string; label: string }[] = [
+    { id: '3.0.2', label: 'Engine DJ 4.5 / 5.x' },
+    { id: '3.0.1', label: 'Engine DJ 4.3' },
+    { id: '3.0.0', label: 'Engine DJ 4.1 – 4.2' },
+    { id: '2.21.2', label: 'Engine DJ 4.0.1' },
+    { id: '2.21.1', label: 'Engine DJ 4.0.0' },
+    { id: '2.21.0', label: 'Engine DJ 3.1 – 3.4' },
+    { id: '2.20.3', label: 'Engine DJ 3.0' },
+    { id: '2.20.2', label: 'Engine DJ 2.4' },
+    { id: '2.20.1', label: 'Engine DJ 2.2 – 2.3' },
+    { id: '2.18.0', label: 'Engine DJ 2.0 – 2.1' },
+  ];
+  let engineSchema = $state('3.0.2');
   let selection = $state<NodeId[]>(app.exportSelection);
   let preview = $state<ExportPreview | null>(null);
   let report = $state<ExportReport | null>(null);
@@ -68,6 +82,7 @@
     m3u_relative: null,
     mp3_offset_ms: mp3Offset,
     serato_tag_originals: format === 'serato' && !copy && tagOriginals,
+    engine_schema: format === 'engine_dj' ? engineSchema : null,
   });
 
   // Refresh the preview shortly after every change.
@@ -189,6 +204,14 @@
         <p class="note">{t('export.seratoHint')}</p>
       {:else if format === 'engine_dj'}
         <p class="note">{t('export.engineHint')}</p>
+        <label class="field">
+          <span>{t('export.engineVersion')}</span>
+          <select bind:value={engineSchema}>
+            {#each ENGINE_SCHEMAS as e (e.id)}
+              <option value={e.id}>{e.label} (Schema {e.id})</option>
+            {/each}
+          </select>
+        </label>
       {:else}
         <div class="field">
           <span>{t('export.targetOs')}</span>

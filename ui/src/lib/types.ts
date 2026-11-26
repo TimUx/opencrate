@@ -162,6 +162,8 @@ export interface ExportOptions {
   m3u_relative: boolean | null;
   mp3_offset_ms: number;
   serato_tag_originals: boolean;
+  /** Engine DJ database schema (`3.0.2`, `2.21.0` …); null = newest */
+  engine_schema?: string | null;
 }
 
 export interface ExportSummary {

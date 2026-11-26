@@ -198,25 +198,32 @@ fn render(plan: &ExportPlan, now: i64, lang: Lang) -> String {
             };
         }
         ExportFormat::EngineDj => {
-            t += if de {
-                "So nutzt du das Laufwerk mit Engine DJ:\n\
-                 1. Laufwerk an den Player (Denon DJ, Numark, Rane …) anschließen oder in Engine DJ\n   \
-                    Desktop unter „Bibliotheken“ öffnen.\n\
-                 2. Die Playlists erscheinen mit Hot-Cues, Loops, Beatgrid und Wellenform.\n\n\
-                 Die Datenbank liegt in „Engine Library/Database2/m.db“ (Schema 3.0.2 für Engine DJ\n\
-                 4.5 und 5.x). Ältere Firmware kann sie nicht lesen. Engine hat 8 Cue-Pads und 8\n\
-                 gespeicherte Loops; was nicht passt, steht in den Warnungen. Hinweis: Die Datenbank\n\
-                 wurde von OpenCrate geschrieben, nicht von Engine DJ. Bitte vor einem Auftritt\n\
-                 einmal am Player prüfen.\n"
+            let (version, engine) = super::engine::schema(o.engine_schema.as_deref())
+                .map_or(("?", "?"), |s| (s.version, s.engine));
+            t += &if de {
+                format!(
+                    "So nutzt du das Laufwerk mit Engine DJ:\n\
+                     1. Laufwerk an den Player (Denon DJ, Numark, Rane …) anschließen oder in Engine DJ\n   \
+                        Desktop unter „Bibliotheken“ öffnen.\n\
+                     2. Die Playlists erscheinen mit Hot-Cues, Loops, Beatgrid und Wellenform.\n\n\
+                     Die Datenbank liegt in „Engine Library/Database2/m.db“ (Schema {version} für\n\
+                     {engine}). Ältere Firmware kann sie nicht lesen; neuere aktualisiert sie in der\n\
+                     Regel selbst. Engine hat 8 Cue-Pads und 8 gespeicherte Loops; was nicht passt,\n\
+                     steht in den Warnungen. Hinweis: Die Datenbank wurde von OpenCrate geschrieben,\n\
+                     nicht von Engine DJ. Bitte vor einem Auftritt einmal am Player prüfen.\n"
+                )
             } else {
-                "How to use the drive with Engine DJ:\n\
-                 1. Connect the drive to the player (Denon DJ, Numark, Rane …) or open it in Engine DJ\n   \
-                    Desktop under \"Libraries\".\n\
-                 2. The playlists appear with hot cues, loops, beatgrid and waveform.\n\n\
-                 The database is \"Engine Library/Database2/m.db\" (schema 3.0.2 for Engine DJ 4.5\n\
-                 and 5.x); older firmware cannot read it. Engine has 8 cue pads and 8 saved loops;\n\
-                 whatever does not fit is listed in the warnings. Note: this database was written by\n\
-                 OpenCrate, not by Engine DJ. Please check it on a player once before a gig.\n"
+                format!(
+                    "How to use the drive with Engine DJ:\n\
+                     1. Connect the drive to the player (Denon DJ, Numark, Rane …) or open it in Engine DJ\n   \
+                        Desktop under \"Libraries\".\n\
+                     2. The playlists appear with hot cues, loops, beatgrid and waveform.\n\n\
+                     The database is \"Engine Library/Database2/m.db\" (schema {version} for {engine}).\n\
+                     Older firmware cannot read it; newer versions usually update it themselves. Engine\n\
+                     has 8 cue pads and 8 saved loops; whatever does not fit is listed in the warnings.\n\
+                     Note: this database was written by OpenCrate, not by Engine DJ. Please check it on\n\
+                     a player once before a gig.\n"
+                )
             };
         }
         ExportFormat::Serato => {

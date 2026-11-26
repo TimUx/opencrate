@@ -53,7 +53,7 @@ STICK=/media/timo/STICK
 P="--playlist Party --playlist Rock"
 $B export traktor       --out $STICK --target-os windows --volume E: --copy-files $P
 $B export rekordbox-usb --out $STICK --copy-files $P
-$B export engine-dj     --out $STICK --copy-files $P
+$B export engine-dj     --out $STICK --copy-files $P   # ältere Firmware: --engine-schema list
 $B export serato        --out $STICK --copy-files $P
 ```
 
@@ -105,7 +105,7 @@ Je Programm zusätzlich:
 |---|---|---|
 | **Traktor Pro 4** (Windows, Abnahmetest) | Datei → „Import Another Collection“ → `E:\OpenCrate\traktor.nml` | Dateien werden gefunden (kein „Missing“), Hot-Cues ± wenige ms |
 | **CDJ/XDJ** | Stick einstecken, Quelle USB | Wellenform (Übersicht + Detail), Memory-Cues, Hot-Cues A–H, BPM, Tonart; Player-Modell und Firmware notieren |
-| **Engine DJ** (Player ab Firmware 4.5, oder Engine DJ Desktop) | Stick einstecken bzw. in Desktop unter „Bibliotheken“ öffnen | Datenbank wird ohne Fehlermeldung geöffnet, Übersichts-Wellenform, Main-Cue |
+| **Engine DJ** (Player oder Engine DJ Desktop; bei Firmware unter 4.5 `--engine-schema` passend wählen) | Stick einstecken bzw. in Desktop unter „Bibliotheken“ öffnen | Datenbank wird ohne Fehlermeldung geöffnet, Übersichts-Wellenform, Main-Cue |
 | **Serato DJ** | Stick anschließen, Serato starten | Stick erscheint links mit den Crates „Party“ und „Rock“, Cues und Loops, Trackfarbe |
 | **Mixxx** (Abschnitt 3) | Profil starten | Cues identisch mit dem Original |
 

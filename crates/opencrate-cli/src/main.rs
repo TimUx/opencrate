@@ -96,6 +96,10 @@ enum Command {
         /// the drive (by default only copies are changed)
         #[arg(long)]
         serato_tag_originals: bool,
+        /// Engine DJ: database schema for the players' firmware, e.g. `2.21.0` for Engine 3.1–3.4
+        /// (default: 3.0.2 for Engine 4.5/5.x; `--engine-schema list` shows all)
+        #[arg(long)]
+        engine_schema: Option<String>,
         /// M3U: write absolute paths even when files are copied
         #[arg(long)]
         absolute_paths: bool,
@@ -310,6 +314,7 @@ fn main() -> Result<()> {
             absolute_paths,
             mp3_offset_ms,
             serato_tag_originals,
+            engine_schema,
             dry_run,
             json,
         } => {
@@ -336,6 +341,13 @@ fn main() -> Result<()> {
             opts.analysis_lock = !no_analysis_lock;
             opts.mp3_offset_ms = mp3_offset_ms;
             opts.serato_tag_originals = serato_tag_originals;
+            if engine_schema.as_deref() == Some("list") {
+                for s in export::engine::SCHEMAS {
+                    println!("{:7} {}", s.version, s.engine);
+                }
+                return Ok(());
+            }
+            opts.engine_schema = engine_schema;
             if absolute_paths {
                 opts.m3u_relative = Some(false);
             }

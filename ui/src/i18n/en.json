@@ -183,5 +183,6 @@
   "export.gridLock": "Lock the beatgrid (BPM lock)",
   "export.seratoOriginals": "Write cues and beatgrid into the original files on the drive",
   "export.seratoOriginalsWarn": "Caution: this changes the tags of your original files (the ID3 tag is rewritten). Without this option the export only contains the crates.",
-  "export.engineHint": "Engine DJ reads the database \"Engine Library/Database2/m.db\" on the drive. Choose the root of the drive as target. OpenCrate writes schema 3.0.2 for Engine DJ 4.5 and 5.x – older firmware cannot read it. An existing Engine Library folder that OpenCrate did not create is never overwritten."
+  "export.engineHint": "Engine DJ reads the database \"Engine Library/Database2/m.db\" on the drive. Choose the root of the drive as target and the players' Engine version below – older firmware cannot read newer databases. An existing Engine Library folder that OpenCrate did not create is never overwritten.",
+  "export.engineVersion": "Firmware / Engine version of the players"
 }
