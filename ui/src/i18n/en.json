@@ -206,5 +206,7 @@
   "undo.update_track": "Edit track",
   "undo.set_cues": "Change cues",
   "undo.set_beat_markers": "Change beat grid",
-  "undo.delete_tracks": "Remove tracks"
+  "undo.delete_tracks": "Remove tracks",
+  "keys.undo": "Undo",
+  "keys.redo": "Redo (also Ctrl + Y)"
 }

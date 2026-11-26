@@ -11,6 +11,8 @@ import them into **Traktor Pro 4** on a friend's computer.
 
 > Status: early development – see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+User guide (German, with screenshots): [docs/HANDBUCH.md](docs/HANDBUCH.md).
+
 ## Supported formats (planned for 1.0)
 
 | Format | Import | Export |

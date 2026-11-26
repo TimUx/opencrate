@@ -1,0 +1,232 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Takes the screenshots of docs/HANDBUCH.md from the browser demo (demo library, no real data).
+//
+//   ./dev.sh bash -c 'cd ui && npm run dev'          # in one terminal (port 1420)
+//   node scripts/screenshots.mjs [url] [out dir]     # defaults: http://localhost:1420 docs/images
+//
+// Drives a headless Chromium (CHROMIUM env var, default `chromium`) over the DevTools protocol;
+// needs Node 22+ (built-in WebSocket) and nothing else.
+
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const URL_ = process.argv[2] ?? "http://localhost:1420";
+const OUT = process.argv[3] ?? "docs/images";
+const W = 1440;
+const H = 900;
+const PORT = 9333;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function connect() {
+  for (let i = 0; i < 50; i++) {
+    try {
+      const pages = await (
+        await fetch(`http://127.0.0.1:${PORT}/json/list`)
+      ).json();
+      const page = pages.find((p) => p.type === "page");
+      if (page) return new WebSocket(page.webSocketDebuggerUrl);
+    } catch {
+      // not up yet
+    }
+    await sleep(200);
+  }
+  throw new Error("Chromium did not start");
+}
+
+function client(ws) {
+  let id = 0;
+  const waiting = new Map();
+  ws.onmessage = (m) => {
+    const msg = JSON.parse(m.data);
+    const w = waiting.get(msg.id);
+    if (!w) return;
+    waiting.delete(msg.id);
+    if (msg.error) w.reject(new Error(msg.error.message));
+    else w.resolve(msg.result);
+  };
+  return (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      waiting.set(++id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+}
+
+const profile = mkdtempSync(join(tmpdir(), "opencrate-shots-"));
+const browser = spawn(
+  process.env.CHROMIUM ?? "chromium",
+  [
+    "--headless=new",
+    `--remote-debugging-port=${PORT}`,
+    `--user-data-dir=${profile}`,
+    "--hide-scrollbars",
+    "--lang=de-DE",
+    `--window-size=${W},${H}`,
+    "about:blank",
+  ],
+  { stdio: "ignore" },
+);
+
+try {
+  const ws = await connect();
+  await new Promise((r) => (ws.onopen = r));
+  const send = client(ws);
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: W,
+    height: H,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  /** Runs `fn` (source of an async arrow function) in the page with the helpers below. */
+  const run = async (fn) => {
+    const helpers = `
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const $ = (s) => document.querySelector(s);
+      const $$ = (s) => [...document.querySelectorAll(s)];
+      const byText = (sel, text) => $$(sel).find((e) => e.textContent.trim().includes(text));
+      const click = async (el, wait = 250) => { if (!el) throw new Error('element not found'); el.click(); await sleep(wait); };
+      const menuAt = async (el, dx = 20, dy = 10) => {
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + dx, clientY: r.top + dy }));
+        await sleep(250);
+      };
+      const key = async (k, opts = {}) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...opts })); await sleep(300); };
+      const input = async (el, value) => {
+        el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        await sleep(150);
+      };`;
+    const r = await send("Runtime.evaluate", {
+      expression: `(async () => { ${helpers}; return await (${fn})(); })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (r.exceptionDetails)
+      throw new Error(r.exceptionDetails.exception?.description ?? "error");
+    return r.result.value;
+  };
+
+  const shot = async (name, clip) => {
+    await sleep(300);
+    const r = await send("Page.captureScreenshot", {
+      format: "png",
+      ...(clip ? { clip: { ...clip, scale: 1 } } : {}),
+    });
+    writeFileSync(join(OUT, `${name}.png`), Buffer.from(r.data, "base64"));
+    console.log(`${name}.png`);
+  };
+  /** Bounding box of an element, for clipped screenshots. */
+  const box = (sel, pad = 0) =>
+    run(`async () => {
+      const r = $(${JSON.stringify(sel)}).getBoundingClientRect();
+      return { x: Math.max(0, r.left - ${pad}), y: Math.max(0, r.top - ${pad}),
+               width: r.width + 2 * ${pad}, height: r.height + 2 * ${pad} };
+    }`);
+
+  const fresh = async () => {
+    await send("Page.navigate", { url: URL_ });
+    await sleep(800);
+    await run(`async () => {
+      localStorage.clear();
+      localStorage.setItem('opencrate.locale', 'de');
+      localStorage.setItem('opencrate.settings', JSON.stringify({
+        columns: ['index', 'cover', 'color', 'title', 'artist', 'album', 'bpm', 'key', 'duration', 'rating', 'status'],
+      }));
+    }`);
+    await send("Page.reload");
+    await sleep(1200);
+  };
+
+  mkdirSync(OUT, { recursive: true });
+  await fresh();
+
+  // Library with a loaded track.
+  await run(`async () => {
+    await click($$('.row')[5], 600);
+    // Move the playhead into the track (Shift+→ jumps 16 beats).
+    for (let i = 0; i < 8; i++) await key('ArrowRight', { code: 'ArrowRight', shiftKey: true });
+  }`);
+  await shot("01-uebersicht");
+  await shot("02-track-panel", await box(".panel"));
+
+  // Metadata editor.
+  await run(
+    `async () => { await key('i', { ctrlKey: true }); await sleep(400); }`,
+  );
+  await shot("03-metadaten");
+  await run(`async () => { await key('i', { ctrlKey: true }); }`);
+
+  // Column menu on the table header.
+  await run(`async () => { await menuAt($('.thead'), 380, 12); }`);
+  const head = await box(".content");
+  await shot("04-spalten", { x: head.x, y: head.y, width: 640, height: 470 });
+  await run(
+    `async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(200); }`,
+  );
+
+  // Playlists: open a playlist and the tree's context menu.
+  await fresh();
+  await run(`async () => {
+    await click(byText('.node', 'Friday Set'), 500);
+    await menuAt(byText('.node', 'Warm Up'), 150, 10);
+  }`);
+  await shot("05-playlists", { x: 0, y: 0, width: 900, height: 480 });
+
+  // Undo: rate a track, undo it.
+  await fresh();
+  await run(`async () => {
+    await click($$('.row')[2], 500);
+    const stars = $$('.row')[2].querySelectorAll('.stars button');
+    await click(stars[4], 400);
+    await key('z', { ctrlKey: true });
+  }`);
+  await shot("06-rueckgaengig", { x: 0, y: H - 110, width: W, height: 110 });
+
+  // Import with preview.
+  await fresh();
+  await run(`async () => {
+    await click(byText('.sidebar nav .item', 'Import'), 400);
+    await click(byText('.card', 'Mixxx'), 300);
+    const path = $('.view .field input');
+    if (!path.value) await input(path, '/home/dj/.mixxx/mixxxdb.sqlite');
+    await click(byText('.actions .primary', 'Datei lesen'), 1200);
+  }`);
+  await shot("07-import");
+
+  // Export to a stick for Traktor on Windows.
+  await run(`async () => {
+    await click(byText('.sidebar nav .item', 'Export'), 400);
+    await click(byText('.card', 'Traktor'), 200);
+    const party = byText('.lists label', 'Friday Set');
+    await click(party.querySelector('input'), 200);
+    await input($('.view .field .line input'), '/media/dj/STICK');
+    const vol = byText('.view label.field', 'Laufwerk')?.querySelector('input');
+    if (vol) await input(vol, 'E:');
+    const copy = byText('.view label.check', 'kopieren')?.querySelector('input');
+    if (copy && !copy.checked) await click(copy, 200);
+    const preview = byText('.actions button', 'Vorschau');
+    if (preview) await click(preview, 1000);
+  }`);
+  await shot("08-export");
+
+  // Analysis and settings.
+  await run(
+    `async () => { await click(byText('.sidebar nav .item', 'Analyse'), 400); }`,
+  );
+  await shot("09-analyse");
+  await run(
+    `async () => { await click(byText('.sidebar nav .item', 'Einstellungen'), 500); }`,
+  );
+  await shot("10-einstellungen");
+
+  ws.close();
+} finally {
+  browser.kill();
+  await sleep(300);
+  rmSync(profile, { recursive: true, force: true });
+}

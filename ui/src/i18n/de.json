@@ -206,5 +206,7 @@
   "undo.update_track": "Track bearbeiten",
   "undo.set_cues": "Cues ändern",
   "undo.set_beat_markers": "Beatgrid ändern",
-  "undo.delete_tracks": "Tracks entfernen"
+  "undo.delete_tracks": "Tracks entfernen",
+  "keys.undo": "Rückgängig",
+  "keys.redo": "Wiederholen (auch Strg + Y)"
 }

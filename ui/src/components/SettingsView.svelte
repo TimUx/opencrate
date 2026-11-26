@@ -32,6 +32,8 @@
     ['Enter', 'keys.load'],
     ['Ctrl + F', 'keys.search'],
     ['Ctrl + I', 'keys.meta'],
+    ['Ctrl + Z', 'keys.undo'],
+    ['Ctrl + Shift + Z', 'keys.redo'],
     ['Delete', 'keys.remove'],
     ['F2', 'keys.rename'],
   ];
