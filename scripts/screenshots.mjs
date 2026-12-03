@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Takes the screenshots of docs/HANDBUCH.md from the browser demo (demo library, no real data).
+// Takes the screenshots of docs/HANDBUCH.md (de) and docs/USER_GUIDE.md (en) from the browser demo (demo library, no real data).
 //
 //   ./dev.sh bash -c 'cd ui && npm run dev'          # in one terminal (port 1420)
-//   node scripts/screenshots.mjs [url] [out dir]     # defaults: http://localhost:1420 docs/images
+//   node scripts/screenshots.mjs [url] [out dir] [de|en]
+//   defaults: http://localhost:1420, docs/images (de) or docs/images/en (en), de
 //
 // Drives a headless Chromium (CHROMIUM env var, default `chromium`) over the DevTools protocol;
 // needs Node 22+ (built-in WebSocket) and nothing else.
@@ -13,8 +14,39 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const URL_ = process.argv[2] ?? "http://localhost:1420";
-const OUT = process.argv[3] ?? "docs/images";
+const URL_ = process.argv[2] || "http://localhost:1420";
+const LANG = process.argv[4] || "de";
+const OUT =
+  process.argv[3] || (LANG === "de" ? "docs/images" : `docs/images/${LANG}`);
+/** UI texts the script clicks on, and the file names, per language. */
+const TEXT = {
+  de: {
+    read: "Datei lesen",
+    drive: "Laufwerk",
+    copy: "kopieren",
+    analyze: "Analyse",
+    settings: "Einstellungen",
+  },
+  en: {
+    read: "Read file",
+    drive: "Drive letter",
+    copy: "Copy audio",
+    analyze: "Analyse",
+    settings: "Settings",
+  },
+}[LANG];
+const NAMES = {
+  de: {},
+  en: {
+    "01-uebersicht": "01-overview",
+    "03-metadaten": "03-metadata",
+    "04-spalten": "04-columns",
+    "06-rueckgaengig": "06-undo",
+    "09-analyse": "09-analysis",
+    "10-einstellungen": "10-settings",
+  },
+}[LANG];
+if (!TEXT) throw new Error(`unknown language ${LANG}`);
 const W = 1440;
 const H = 900;
 const PORT = 9333;
@@ -117,8 +149,11 @@ try {
       format: "png",
       ...(clip ? { clip: { ...clip, scale: 1 } } : {}),
     });
-    writeFileSync(join(OUT, `${name}.png`), Buffer.from(r.data, "base64"));
-    console.log(`${name}.png`);
+    writeFileSync(
+      join(OUT, `${NAMES[name] ?? name}.png`),
+      Buffer.from(r.data, "base64"),
+    );
+    console.log(`${NAMES[name] ?? name}.png`);
   };
   /** Bounding box of an element, for clipped screenshots. */
   const box = (sel, pad = 0) =>
@@ -133,7 +168,7 @@ try {
     await sleep(800);
     await run(`async () => {
       localStorage.clear();
-      localStorage.setItem('opencrate.locale', 'de');
+      localStorage.setItem('opencrate.locale', '${LANG}');
       localStorage.setItem('opencrate.settings', JSON.stringify({
         columns: ['index', 'cover', 'color', 'title', 'artist', 'album', 'bpm', 'key', 'duration', 'rating', 'status'],
       }));
@@ -194,7 +229,7 @@ try {
     await click(byText('.card', 'Mixxx'), 300);
     const path = $('.view .field input');
     if (!path.value) await input(path, '/home/dj/.mixxx/mixxxdb.sqlite');
-    await click(byText('.actions .primary', 'Datei lesen'), 1200);
+    await click(byText('.actions .primary', '${TEXT.read}'), 1200);
   }`);
   await shot("07-import");
 
@@ -205,22 +240,22 @@ try {
     const party = byText('.lists label', 'Friday Set');
     await click(party.querySelector('input'), 200);
     await input($('.view .field .line input'), '/media/dj/STICK');
-    const vol = byText('.view label.field', 'Laufwerk')?.querySelector('input');
+    const vol = byText('.view label.field', '${TEXT.drive}')?.querySelector('input');
     if (vol) await input(vol, 'E:');
-    const copy = byText('.view label.check', 'kopieren')?.querySelector('input');
+    const copy = byText('.view label.check', '${TEXT.copy}')?.querySelector('input');
     if (copy && !copy.checked) await click(copy, 200);
-    const preview = byText('.actions button', 'Vorschau');
-    if (preview) await click(preview, 1000);
+    // The preview updates by itself.
+    await sleep(1000);
   }`);
   await shot("08-export");
 
   // Analysis and settings.
   await run(
-    `async () => { await click(byText('.sidebar nav .item', 'Analyse'), 400); }`,
+    `async () => { await click(byText('.sidebar nav .item', '${TEXT.analyze}'), 400); }`,
   );
   await shot("09-analyse");
   await run(
-    `async () => { await click(byText('.sidebar nav .item', 'Einstellungen'), 500); }`,
+    `async () => { await click(byText('.sidebar nav .item', '${TEXT.settings}'), 500); }`,
   );
   await shot("10-einstellungen");
 

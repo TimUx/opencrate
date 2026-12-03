@@ -1,0 +1,428 @@
+# OpenCrate – User Guide
+
+OpenCrate manages your DJ library. You bring in tracks, playlists, crates, hot cues, loops and beat
+grids from one DJ program, edit them and hand them on to another. The typical case:
+1. Prepare sets in **Mixxx**.
+2. Write them to a USB stick.
+3. Import them into **Traktor Pro 4** on a friend's computer.
+
+The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players or Serato.
+
+> The screenshots show the app's demo mode with a made-up library. To retake them, run
+> [`scripts/screenshots.mjs`](../scripts/screenshots.mjs). This guide is also available
+> [in German](HANDBUCH.md).
+
+**Contents**
+
+1. [Principles: what OpenCrate does with your files](#1-principles)
+2. [Installation and start](#2-installation-and-start)
+3. [The window](#3-the-window)
+4. [Importing a library](#4-importing-a-library)
+5. [Finding tracks: search, filters, columns](#5-finding-tracks)
+6. [Playlists, crates and folders](#6-playlists-crates-and-folders)
+7. [Track panel: playback, cues, loops, beat grid](#7-track-panel)
+8. [Metadata and covers](#8-metadata-and-covers)
+9. [Analysis: BPM, beat grid, key, waveform](#9-analysis)
+10. [Undo and redo](#10-undo-and-redo)
+11. [Exporting to other DJ programs and players](#11-export)
+12. [Settings and keyboard shortcuts](#12-settings-and-keyboard-shortcuts)
+13. [Command line](#13-command-line)
+14. [Troubleshooting](#14-troubleshooting)
+
+---
+
+## 1. Principles
+
+- **Other programs' libraries stay untouched.** On import OpenCrate only reads:
+  - The Mixxx database is read from a temporary copy.
+  - Traktor NML and Rekordbox XML are read directly, but never written.
+- **Audio files stay unchanged.** The exception is the Serato export, which writes cues into the
+  files:
+  - By default only into the copies on the stick.
+  - Into your originals only if you switch that on explicitly.
+- **Exports only overwrite OpenCrate's own exports.**
+  - OpenCrate never touches a rekordbox, Engine or Serato folder that it did not create itself.
+  - An earlier OpenCrate export is replaced. When audio files are copied, only new and changed files
+    are copied.
+- **Own library:** Everything you do in OpenCrate is stored in its own database:
+
+  | System | Path |
+  |---|---|
+  | Linux | `~/.local/share/OpenCrate/library.sqlite` |
+  | macOS | `~/Library/Application Support/OpenCrate/library.sqlite` |
+  | Windows | `%APPDATA%\OpenCrate\library.sqlite` |
+
+  To back up, copy this file while OpenCrate is closed. To use another library (e.g. a test
+  library), set the environment variable `OPENCRATE_LIBRARY`.
+
+## 2. Installation and start
+
+- **Ready-made packages:** Every version gets installers on the
+  [releases page](https://github.com/TimUx/opencrate/releases):
+
+  | System | Package |
+  |---|---|
+  | Windows | `.exe` or `.msi` |
+  | macOS | `.dmg`, runs on Intel and Apple Silicon |
+  | Linux | AppImage or `.deb` |
+
+  Each also comes with the command-line program `opencrate`.
+- **First start:** The packages are not signed yet, so confirm the first start once:
+  - Windows: "More info → Run anyway".
+  - macOS: right-click the app → "Open".
+- **From source** (developers):
+  - `./dev.sh cargo tauri dev` starts the app in the Docker dev container.
+  - `./dev.sh bash -c "cd ui && npm run dev"` starts only the interface with demo data at
+    http://localhost:1420.
+
+## 3. The window
+
+![Main window with a loaded track](images/en/01-overview.png)
+
+| Area | Contents |
+|---|---|
+| **Left: sidebar** | The whole **Collection**, below it the tree of folders, playlists and crates. At the bottom the views Import, Export, Analyse and Settings, and the language (DE/EN). |
+| **Centre: track table** | The tracks of the selected list, with search and filters above. |
+| **Bottom: track panel** | The track you clicked: waveform, playback, 8 hot-cue pads, cue list, beat grid tools. |
+| **Right: metadata** | Opens with **Ctrl + I** or "Metadata" at the bottom right. |
+| **Status bar** | Numbers of tracks, analysed tracks, hot cues and lists; missing files; the arrows **↶ ↷** for undo/redo; the hardware used for analysis. |
+
+## 4. Importing a library
+
+![Import from Mixxx with preview](images/en/07-import.png)
+
+1. Choose **Import** in the sidebar.
+2. Pick the source program:
+
+   | Source | File |
+   |---|---|
+   | **Mixxx** | `mixxxdb.sqlite`. OpenCrate fills in the default path itself. Quit Mixxx first, so all its changes are saved. |
+   | **Traktor** | `collection.nml` from the Traktor folder, or an exported playlist NML. |
+   | **Rekordbox XML** | In rekordbox: File → "Export Collection in xml format". |
+   | **M3U / M3U8** | A playlist file. |
+
+3. **Read file** shows a preview without changing anything:
+   - how many tracks, lists and hot cues were found;
+   - how many files are missing;
+   - warnings, e.g. about unknown values.
+4. Options:
+   - **Put lists into folder:** the imported playlists go into a folder of their own, e.g. "Mixxx".
+   - **Replace cues and grids:** for tracks already in the collection, cues and beat grid are
+     replaced by the imported ones. Otherwise the existing values stay.
+5. **Import** applies everything in one step.
+
+**Importing again** is safe:
+- Tracks are recognised by their origin and file path and updated, not duplicated.
+- Lists with the same name are updated.
+- Tracks with a **BPM lock** keep their beat grid.
+
+## 5. Finding tracks
+
+Above the table:
+
+| Tool | Function |
+|---|---|
+| **Search** (Ctrl + F) | Searches title, artist, album, genre, comment and file path. With several words, all must match. |
+| **BPM min / max** | Tempo range. |
+| **Key** | Only tracks in this key. With **Harmonic**, also the compatible neighbours (± 1 on the circle of fifths, relative major/minor). |
+| **Matching** | Sets the filters to the loaded track: harmonically compatible keys, BPM ± 6 %. |
+| **Clear filters** | Appears as soon as a filter is active. |
+
+**Sorting:**
+- Clicking a column header sorts by it, a second click reverses the order, a third click removes
+  the sorting.
+- In a playlist, **#** is the position in the playlist.
+
+**Selecting:**
+
+| Input | Effect |
+|---|---|
+| Click | Selects a track and loads it into the panel |
+| Shift-click | Selects a range |
+| Ctrl-click | Adds single tracks |
+| Ctrl + A | Selects all |
+| ↑ / ↓ | Moves to the previous / next track |
+| Enter or double-click | Plays the track |
+
+**Right-clicking** tracks opens a menu with these entries:
+- Play, Edit metadata;
+- Analyse, Re-analyse;
+- Add to a list, Remove from this list;
+- Remove from collection. The audio file is kept.
+
+### Columns
+
+![Column menu of the table](images/en/04-columns.png)
+
+- **Show and hide:** right-click the headers. The choices are #, Cover, Colour, Title, Artist,
+  Album, Genre, BPM, Key, Length, Rating, Year, Added and Status.
+- **Change width:** drag the right edge of a header. Double-clicking the edge resets that column;
+  "Reset column widths" in the right-click menu resets all of them.
+- **Wide table:** if it is wider than the window, it scrolls sideways.
+- **Saving:** the column selection and widths are remembered.
+- **Rating:** clicking a star sets it; clicking the same star again clears it.
+- **Status:**
+
+  | Symbol | Meaning |
+  |---|---|
+  | ● | Analysed |
+  | ○ | Not analysed yet |
+  | ⚠ | File not found |
+
+## 6. Playlists, crates and folders
+
+![Playlist with the tree's context menu](images/en/05-playlists.png)
+
+**The three kinds:**
+
+| Kind | Properties |
+|---|---|
+| **Playlist** (≡) | Fixed order; a track may appear several times. For sets. |
+| **Crate** (▣) | Each track only once, no order. For sorting by style, mood and so on. |
+| **Folder** (▸) | Holds playlists, crates and further folders. Clicking it shows all tracks of the lists inside. |
+
+**How to:**
+
+| Action | How |
+|---|---|
+| Create | **＋** next to "Playlists & Crates", or right-click → New playlist / New crate / New folder. In a folder's context menu, the new list is created inside it. |
+| Rename | Double-click, **F2** or right-click → Rename |
+| Move | Drag and drop lists and folders in the tree |
+| Add tracks | Drag tracks from the table onto a list in the tree, or right-click → "Add to …" |
+| Change the order | Drag rows within a playlist; this works only while the table is not sorted |
+| Remove tracks | Select them and press **Delete**. They stay in the collection. |
+| Delete | Right-click → Delete. Deletes the list with everything inside; the tracks stay in the collection. Can be undone. |
+| Export | Right-click → Export … opens the export with this list |
+
+## 7. Track panel
+
+![Track panel](images/en/02-track-panel.png)
+
+**Header:**
+- Play button (space bar) and cover.
+- Title and artist.
+- Position and length, BPM and key.
+- If the panel shows **"no audio"**, the file cannot be played here, e.g. because it is missing.
+  Cues and grid can still be edited.
+
+**Waveform:**
+- At the top, the detail view with the beat grid. Long lines are bar starts (downbeats), coloured
+  lines are cues.
+  - Dragging scrubs.
+  - The mouse wheel zooms.
+- Below, the overview of the whole track; a click jumps there.
+- The colours show bass, mids and highs.
+
+**Hot cues (pads A–H):**
+- Clicking an **empty pad** (or key **1–8**) sets a hot cue at the playhead.
+- Clicking a **set pad** jumps there and plays.
+- **Right-clicking** a pad: rename, move to the current position, choose a colour, delete.
+- **Shift + 1–8** deletes a hot cue.
+
+**More cues** (row below the pads):
+
+| Button | Effect |
+|---|---|
+| **Load cue** | The track starts here when loaded. |
+| **+ Memory** (key **M**) | A marker without a pad. |
+| **Length + Loop** | A saved loop of 1–32 beats from the playhead. |
+| **Snap to beat** | New cues land on the nearest beat of the grid. |
+
+On the right, all cues are listed:
+- Clicking the time jumps there.
+- Double-clicking the name renames the cue.
+- **×** deletes it.
+
+**Beat grid** (bottom row):
+
+| Button | Effect |
+|---|---|
+| 🔓 / 🔒 | **BPM lock**. Neither analysis nor an import changes a locked track; the grid buttons are disabled. |
+| BPM field, **½**, **×2** | Set, halve or double the tempo |
+| **« ‹ › »** | Shift the grid by −10 / −1 / +1 / +10 ms |
+| **1 here** | Puts the first beat of a bar at the playhead (fixes the downbeat) |
+| **TAP** | Click along with the beat. After four clicks the tapped tempo and "Use" appear. |
+
+Several grid clicks in quick succession count as one undo step.
+
+## 8. Metadata and covers
+
+![Metadata editor with cover](images/en/03-metadata.png)
+
+**Opening:** Ctrl + I, "Metadata" in the status bar, or right-click → "Edit metadata".
+
+**Editing:**
+- Fields: title, artist, album, genre, year, track number, BPM, key, BPM lock, rating, colour and
+  comment.
+- Saving: every change is saved as soon as you leave the field.
+- What it does not touch:
+  - The audio file stays unchanged.
+  - The values reach other programs only through an export.
+
+Below the fields are the file path, length, format and the date of analysis.
+
+**Covers:**
+- **Source:** OpenCrate shows the cover embedded in the track. If there is none, it uses an image in
+  the same folder (`cover.jpg`, `folder.jpg`, `front.jpg`, `album.jpg`, also `.png`).
+- **Where shown:** in the track panel, in the metadata editor and in the table's "Cover" column.
+- **On export:** the CDJ stick gets the covers automatically.
+- **Storage:** covers are only read, never stored in the library.
+
+## 9. Analysis
+
+![Analysis view](images/en/09-analysis.png)
+
+**What the analysis finds:**
+- The tempo (BPM) and the beat grid with its first beat.
+- The key.
+- A three-band waveform.
+
+**Choosing tracks:**
+- **Not analysed yet.**
+- **All** tracks.
+- The **current list**.
+- Exactly the selected tracks, via the table's right-click menu.
+
+**Existing values:**
+- Without **"Overwrite existing BPM, grid and key"**, values that are already set stay, e.g. those
+  from Mixxx.
+- Locked tracks are never changed.
+
+**Related settings:**
+- Set the tempo range in the settings (default 85–175 BPM). For drum & bass, 120–180 works well, for
+  example.
+- The analysis runs on all processor cores and can be cancelled.
+- After an analysis, earlier edits can no longer be undone.
+
+## 10. Undo and redo
+
+![Status bar with an undo message](images/en/06-undo.png)
+
+**What can be undone:**
+- Metadata and rating.
+- Cues and loops, beat grid and BPM.
+- Creating, renaming, moving and deleting lists and folders.
+- Adding and removing tracks.
+- Removing tracks from the collection, including their cues, grids and list entries.
+
+**How:**
+
+| Action | Input |
+|---|---|
+| Undo | **Ctrl + Z** or **↶** in the status bar |
+| Redo | **Ctrl + Shift + Z**, **Ctrl + Y** or **↷** |
+
+Hovering over the arrows shows what would be reverted. A message confirms each step.
+
+**Good to know:**
+- The last 100 steps are kept until the app is closed.
+- In text fields, Ctrl + Z works on the text as usual.
+- **Import and analysis cannot be undone.** After them, the history starts afresh.
+
+## 11. Export
+
+![Export for Traktor to a USB stick](images/en/08-export.png)
+
+1. **Choose the format:**
+
+   | Format | For | What is written |
+   |---|---|---|
+   | **Traktor** | Traktor Pro 4 | `OpenCrate/traktor.nml` |
+   | **Rekordbox XML** | rekordbox 6/7 | `OpenCrate/rekordbox.xml` |
+   | **M3U8** | almost any program | one playlist file per list |
+   | **Mixxx** | Mixxx | its own Mixxx profile with a new database |
+   | **Rekordbox USB (CDJ)** | Pioneer/AlphaTheta CDJ/XDJ | `PIONEER/` and `Contents/`; the player reads the stick directly |
+   | **Serato DJ** | Serato DJ | `_Serato_/` with crates; cues and grid in the audio files |
+   | **Engine DJ** | Denon/Numark players, Engine DJ Desktop | `Engine Library/Database2/m.db` |
+
+2. **What:** the whole collection or selected lists and folders.
+   - Optionally, everything goes into one folder in the target program.
+3. **Where:** the destination folder on this computer, e.g. the mounted USB stick.
+   - For Traktor, Rekordbox XML and M3U8, also the system of the **target computer**: on Windows
+     its drive letter (e.g. `E:`), on macOS the stick's name. The file then contains the paths under
+     which the target program finds the music.
+   - For CDJ, Serato and Engine, the **root of the stick**. For Engine also the Engine version of
+     the players, because older firmware cannot read newer databases.
+4. Options:
+
+   | Option | Effect |
+   |---|---|
+   | **Copy audio files to the stick** | Puts the music under `Music/` on the stick: by artist, by playlist or flat. The next export copies only new and changed files. |
+   | **Analysis lock** (Traktor) / **Lock the beatgrid** (Serato, Engine) | The target program keeps the beat grid and BPM instead of re-analysing. |
+   | **MP3 cue offset** | Only needed if the target program shows all MP3 cues shifted by the same amount. |
+   | **Write into the original files** (Serato only, without copying) | Writes cues into your original files. Use with care. |
+
+5. **Check:** the preview lists tracks, lists, hot cues, the files to copy and warnings, e.g.
+   missing files or paths that cannot be converted.
+6. **Export.**
+
+Afterwards the destination holds `OpenCrate/README.txt`, with import instructions for the target
+program.
+
+**Traktor on another computer:**
+1. Plug in the stick.
+2. In Traktor: File → "Import Another Collection" → `E:\OpenCrate\traktor.nml`.
+
+Several formats fit on the same stick. Export Serato last: a later export that copies files
+replaces the copies, and with them the Serato data inside. The checklist for real players is in
+[HARDWARE_TEST.md](HARDWARE_TEST.md) (German); details on every format are in
+[FORMATS.md](FORMATS.md).
+
+## 12. Settings and keyboard shortcuts
+
+![Settings](images/en/10-settings.png)
+
+| Setting | Choices |
+|---|---|
+| **Language** | German or English |
+| **Key notation** | Camelot (8A), Open Key (1m) or classic (Am) |
+| **Tempo range** for analysis | Default 85–175 BPM |
+| **Compute backend** | Automatic, CPU or GPU. Both give the same results; Automatic picks the faster one. |
+
+| Key | Function |
+|---|---|
+| Space | Play / pause |
+| 1 – 8 | Set or jump to hot cue A–H |
+| Shift + 1 – 8 | Delete hot cue |
+| M | Set memory cue |
+| ← / → | Jump 4 beats (with Shift: 16) |
+| ↑ / ↓ | Previous / next track |
+| Enter | Play the selected track |
+| Ctrl + F | Search |
+| Ctrl + I | Metadata editor |
+| Ctrl + Z | Undo |
+| Ctrl + Shift + Z, Ctrl + Y | Redo |
+| Delete | Remove from the list |
+| F2 | Rename list |
+
+On the Mac, use ⌘ instead of Ctrl.
+
+## 13. Command line
+
+The program `opencrate` does the same without the interface, e.g. for scripts. It uses the same
+library as the app.
+
+```bash
+opencrate info                                   # library overview
+opencrate import mixxx --dry-run                 # preview of the Mixxx import
+opencrate import mixxx
+opencrate analyze --library-tracks               # analyse new tracks
+opencrate export traktor --out /media/me/STICK --target-os windows --volume E: \
+    --copy-files --playlist "Friday Set"
+opencrate export rekordbox-usb --out /media/me/STICK --copy-files --playlist "Friday Set"
+opencrate export engine-dj --engine-schema list  # selectable Engine versions
+```
+
+`opencrate <command> --help` lists all options.
+
+## 14. Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| The Mixxx import shows old data | Quit Mixxx and import again. Mixxx saves some changes only when it quits. |
+| Tracks marked ⚠ / "files missing" | The file is no longer at the stored location. Import again from the program that knows the new location. Exports report missing files and skip them. |
+| Traktor shows files as "Missing" | The drive letter in the export does not match the stick's letter on the Traktor computer. Export again with the right letter; copied files are not copied a second time. |
+| All MP3 cues are shifted by the same amount | Estimate the shift in ms and enter it as **MP3 cue offset** when exporting. |
+| The analysis does not change a track | The track has a BPM lock (🔒), or values exist and "Overwrite" is off. |
+| The export refuses the destination | It contains a rekordbox, Serato or Engine folder that OpenCrate did not create. Use another or an empty stick. |
+| "no audio" in the track panel | The file is missing, or the system cannot play the format (on Linux, GStreamer plugins are then missing). Editing still works. |

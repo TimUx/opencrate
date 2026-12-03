@@ -1,19 +1,73 @@
 # OpenCrate
 
-Free, open-source DJ library manager for **Linux, macOS and Windows**.
+[![CI](https://github.com/TimUx/opencrate/actions/workflows/ci.yml/badge.svg)](https://github.com/TimUx/opencrate/actions/workflows/ci.yml)
+[![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-Import your library from one DJ application, organise playlists, crates and hot cues, analyse
-tracks (BPM, beatgrid, key, waveform) and export everything to another DJ application – including
-rewriting paths for a USB stick and copying the audio files.
+**OpenCrate is a free, open-source DJ library manager for Linux, macOS and Windows.**
 
-Primary use case: prepare tracks, playlists and hot cues in **Mixxx**, put them on a USB stick and
-import them into **Traktor Pro 4** on a friend's computer.
+Import your library from one DJ application, organise playlists and crates, edit hot cues, loops
+and beat grids, analyse tracks, then export everything to another DJ application or straight onto
+a USB stick for club players. Export rewrites file paths for the target computer and copies the
+audio files.
 
-> Status: early development – see [docs/ROADMAP.md](docs/ROADMAP.md).
+It was built for one job: prepare tracks, playlists and hot cues in **Mixxx**, put them on a stick
+and play them in **Traktor Pro 4** on a friend's computer, with the cues still where they belong.
 
-User guide (German, with screenshots): [docs/HANDBUCH.md](docs/HANDBUCH.md).
+![OpenCrate main window: library, track panel with waveform and hot cues](docs/images/en/01-overview.png)
 
-## Supported formats (planned for 1.0)
+> **Status: early development.** Everything below works and is covered by tests, but most export
+> formats have not yet been checked on real hardware or in the target programs. See the
+> [roadmap](docs/ROADMAP.md).
+
+**Documentation:** [User Guide](docs/USER_GUIDE.md) · [Benutzerhandbuch (Deutsch)](docs/HANDBUCH.md)
+· [Formats](docs/FORMATS.md) · [Analysis](docs/ANALYSIS.md) · [Hardware test](docs/HARDWARE_TEST.md)
+
+## Features
+
+- **Import** from Mixxx, Traktor, Rekordbox XML and M3U, including:
+  - tracks and metadata;
+  - playlists, crates and folders;
+  - hot cues with colours and names, memory cues and loops;
+  - beat grids, keys and ratings.
+
+  Re-importing updates tracks instead of duplicating them.
+- **Organise:**
+  - a nested tree of folders, playlists and crates with drag & drop;
+  - a fast track table for 50 000+ tracks, with search, BPM and key filters and harmonic matching;
+  - configurable, resizable columns and album covers.
+- **Edit:**
+  - three-band waveform with beat grid;
+  - 8 hot-cue pads with names and colours;
+  - memory cues, saved loops and load cue;
+  - beat grid nudging, downbeat, ½ / ×2, tap tempo and BPM lock;
+  - a metadata editor;
+  - undo / redo for every edit.
+- **Analyse:** BPM, beat grid with downbeat, key and waveform, in parallel on all cores, with an
+  optional GPU path.
+- **Export:**
+
+  | Target | What you get |
+  |---|---|
+  | Desktop programs | Traktor NML, Rekordbox XML, M3U8, a new Mixxx profile |
+  | Pioneer/AlphaTheta CDJ/XDJ players | USB stick with database, analysis files and album art |
+  | Serato DJ | Crates and cues, written into copies of the files |
+  | Engine DJ | Players with firmware 2.0 – 5.x |
+
+  Paths are converted for Windows, macOS or Linux. Audio files are copied, and only new or changed
+  files are copied again.
+- **Safe by design:**
+  - Other programs' libraries are only read; OpenCrate never writes to them.
+  - Your audio files stay untouched. Serato's tags go into copies only, unless you explicitly allow
+    the originals.
+  - Exports never overwrite folders that OpenCrate did not create itself.
+- **German and English** interface, keyboard shortcuts throughout, and a command-line tool with the
+  same functions.
+
+| Track panel | Export to a USB stick |
+|---|---|
+| ![Track panel](docs/images/en/02-track-panel.png) | ![Export view](docs/images/en/08-export.png) |
+
+## Supported formats
 
 | Format | Import | Export |
 |---|---|---|
@@ -21,50 +75,90 @@ User guide (German, with screenshots): [docs/HANDBUCH.md](docs/HANDBUCH.md).
 | Traktor NML | ✔ | ✔ |
 | Rekordbox XML | ✔ | ✔ |
 | M3U / M3U8 | ✔ | ✔ |
-| Rekordbox USB (CDJ/XDJ: `export.pdb` + ANLZ) | – | ✔ (not yet tested on players) |
+| Rekordbox USB (CDJ/XDJ: `export.pdb` + ANLZ + artwork) | – | ✔ (not yet tested on players) |
 | Serato DJ (tags in the files + `_Serato_` crates) | – | ✔ (not yet tested in Serato) |
 | Engine DJ (`Engine Library/Database2/m.db`, Engine 2.0 – 5.x) | – | ✔ (not yet tested on players) |
 
-Details on every format: [docs/FORMATS.md](docs/FORMATS.md).
+Not supported: the encrypted rekordbox 6/7 database (`master.db`) and Device Library Plus /
+OneLibrary sticks. Details, sources and known gaps for every format: [docs/FORMATS.md](docs/FORMATS.md).
+
+## Download
+
+Installers will be attached to each [GitHub release](https://github.com/TimUx/opencrate/releases):
+
+| System | Packages |
+|---|---|
+| Windows | `.exe` / `.msi` |
+| macOS | universal `.dmg` |
+| Linux | AppImage / `.deb` |
+
+Each release also carries the command-line tool `opencrate`. The builds are not code-signed yet, so
+the first start has to be confirmed once (see the release notes). Until the first release, build
+from source (see [Development](#development)).
+
+## Quick start
+
+1. **Import:** In the sidebar choose **Import**, pick the source program and click **Read file**.
+   Check the preview, then click **Import**.
+   - For Mixxx the default database path is filled in.
+   - Quit Mixxx first, so all its changes are saved.
+2. **Check:** Click tracks to see their waveform and cues. Run **Analyse** for tracks without BPM or
+   key.
+3. **Export:**
+   1. Choose **Export** and the target program.
+   2. Tick the playlists to export.
+   3. Choose the stick as destination. For Traktor, Rekordbox XML and M3U8 also give the target
+      computer's system and drive letter (e.g. `E:`).
+   4. Tick **Copy audio files** and click **Export**.
+4. **Import on the other side:** `OpenCrate/README.txt` on the stick explains the steps for the
+   target program. For Traktor: *File → Import Another Collection → `E:\OpenCrate\traktor.nml`*.
+
+The [User Guide](docs/USER_GUIDE.md) explains every view.
 
 ### Command line
 
 ```bash
+opencrate info                               # library overview
 opencrate import mixxx                       # default Mixxx location; --dry-run for a preview
 opencrate import traktor collection.nml --into-folder Traktor
 # Three playlists to a USB stick for Traktor on Windows (stick mounted at /media/me/STICK):
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: --copy-files \
     --playlist "Warm Up" --playlist "Friday Set" --playlist "Gigs/Peak Time"
-opencrate export rekordbox --out ./export --target-os macos --map /home/me/Music=/Users/me/Music
+opencrate export rekordbox-usb --out /media/me/STICK --copy-files --playlist "Friday Set"
+opencrate export engine-dj --out /media/me/STICK --copy-files --engine-schema list
 opencrate export m3u --out /media/me/STICK --copy-files --layout playlist
 opencrate analyze track.mp3                  # print BPM, grid, key (library unchanged)
 opencrate analyze --library-tracks           # analyse new library tracks (BPM lock respected)
 ```
 
-The export writes `OpenCrate/traktor.nml` (or `rekordbox.xml`, `Playlists/*.m3u8`) plus
-`LIESMICH.txt`/`README.txt` with import instructions; copied audio goes to `Music/`.
+The library lives in `<data dir>/OpenCrate/library.sqlite`:
 
-## Download
+| System | Data directory |
+|---|---|
+| Linux | `~/.local/share` |
+| macOS | `~/Library/Application Support` |
+| Windows | `%APPDATA%` |
 
-Installers for Windows, macOS (universal) and Linux (AppImage, deb), plus the command-line tool, are
-attached to each [GitHub release](https://github.com/TimUx/opencrate/releases). The builds are not
-code-signed yet, so you have to confirm the first start (see the release notes). How releases are
-made: [docs/RELEASING.md](docs/RELEASING.md).
+`OPENCRATE_LIBRARY=/path/to/library.sqlite` selects another library, for the app and the CLI alike.
 
-## User interface
+## Analysis and hardware acceleration
 
-Dark, Mixo-style layout:
-- **Sidebar:** collection and a folder/playlist/crate tree with drag & drop.
-- **Track table:** virtualised, with search, BPM/key filters and harmonic matching.
-- **Track panel:** three-band waveform with beatgrid, playback, 8 hot-cue pads, memory cues and
-  loops, grid editing and tap tempo.
-- **Metadata editor:** opens on the right.
-- **Wizards:** import, export and analysis, each with a preview and warnings.
-- **Languages:** German and English.
+`opencrate analyze` decodes with symphonia (MP3, FLAC, AAC/ALAC, Vorbis, WAV, AIFF). It finds BPM,
+the beat grid, the key and a three-band waveform. Details and measurements:
+[docs/ANALYSIS.md](docs/ANALYSIS.md).
 
-Run `./dev.sh bash -c "cd ui && npm run dev"` and open http://localhost:1420 in a browser to see the
-interface with a demo library (no Tauri backend needed). `./dev.sh cargo tauri dev` runs the real
-app.
+The spectra (STFT) run on one of two interchangeable backends:
+
+- **CPU** via `rustfft` (SIMD: AVX/SSE/NEON) and `rayon`. This is the default, because it is the
+  faster one at these FFT sizes.
+- **GPU** via [wgpu](https://wgpu.rs) compute shaders:
+  - Vulkan (Linux/Windows), Metal (macOS), DX12 (Windows); vendor-neutral, no CUDA needed.
+  - Select it with `--backend gpu`.
+  - Its results match the CPU's to within 1e-4.
+
+Tracks are analysed in parallel on all cores; decoding is the most expensive stage.
+- `opencrate gpu-info` lists the detected devices and runs a GPU self test.
+- `opencrate analyze --bench <file>` compares both backends.
 
 ## Architecture
 
@@ -74,24 +168,8 @@ crates/opencrate-cli    `opencrate` command line (import / export / analyze)
 src-tauri               Tauri 2 desktop app – thin command layer over the core
 ui                      Svelte 5 + TypeScript + Vite frontend
 tests/fixtures          sample files for every supported format
+scripts                 schema generators, version bump, documentation screenshots
 ```
-
-### Analysis and hardware acceleration
-
-`opencrate analyze` decodes with symphonia (MP3, FLAC, AAC/ALAC, Vorbis, WAV, AIFF) and finds BPM,
-beatgrid, key and a three-band waveform. Details and measurements: [docs/ANALYSIS.md](docs/ANALYSIS.md).
-
-The spectra (STFT) run on one of two interchangeable backends:
-
-- **CPU** via `rustfft` (SIMD: AVX/SSE/NEON) and `rayon`. This is the default, because it is the
-  faster one at these FFT sizes.
-- **GPU** via [wgpu](https://wgpu.rs) compute shaders: Vulkan (Linux/Windows), Metal (macOS), DX12
-  (Windows). Vendor-neutral, no CUDA needed. Select it with `--backend gpu`; it gives the same
-  results within 1e-4.
-
-Tracks are analysed in parallel on all cores; decoding is the most expensive stage.
-`opencrate gpu-info` lists the detected devices and runs a GPU self test, and
-`opencrate analyze --bench <file>` compares both backends.
 
 ## Development
 
@@ -108,16 +186,31 @@ host only needs Docker – plus the NVIDIA Container Toolkit for GPU access.
 ./dev.sh --rebuild                # rebuild the image
 ```
 
-For `cargo tauri dev` the container needs access to your X server, once per login:
-`xhost +si:localuser:$USER`.
+Notes:
+- **`cargo tauri dev`** needs access to your X server. Allow it once per login:
+  `xhost +si:localuser:$USER`.
+- **Real library:** To test against one, mount a folder read-only into the container at
+  `/test-data`: `OPENCRATE_TEST_DATA=~/Music ./dev.sh`.
+- **UI only:** `./dev.sh bash -c "cd ui && npm run dev"` serves the interface with a demo library at
+  http://localhost:1420, no Tauri backend needed.
+- **Screenshots:** `node scripts/screenshots.mjs` retakes the documentation screenshots from that
+  demo: `node scripts/screenshots.mjs "" "" en` for the English ones.
+- **CI checks:**
+  - Rust: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`,
+    `cargo deny check licenses`.
+  - UI: `npm run lint`, `npm run check`.
+- **Releases:** see [docs/RELEASING.md](docs/RELEASING.md).
 
-To test against a real library, mount a folder read-only into the container at `/test-data`:
-`OPENCRATE_TEST_DATA=~/Music ./dev.sh`.
+## Acknowledgements
 
-Checks run by CI: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`,
-`cargo deny check licenses`, `npm run lint`, `npm run check`.
+OpenCrate builds on the reverse-engineering work of others, credited in detail in
+[docs/FORMATS.md](docs/FORMATS.md):
+- [rekordcrate](https://github.com/Holzhaus/rekordcrate) writes the CDJ database.
+- The Engine DJ schemas come from [libdjinterop](https://github.com/xsco/libdjinterop).
+- [lofty](https://github.com/Serial-ATA/lofty-rs) handles audio tags, and
+  [symphonia](https://github.com/pdeljanov/Symphonia) decodes the audio.
 
 ## License
 
-GPL-3.0-or-later – see [LICENSE](LICENSE). All dependencies are checked for GPL compatibility
-with `cargo deny` ([deny.toml](deny.toml)).
+GPL-3.0-or-later – see [LICENSE](LICENSE). Every dependency is checked for GPL compatibility with
+`cargo deny` ([deny.toml](deny.toml)).
