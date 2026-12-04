@@ -2,6 +2,10 @@ Free DJ library manager: import from Mixxx, Traktor, Rekordbox XML and M3U, mana
 
 > **Early release (0.x).** The export formats are covered by tests, but most have not yet been checked on real players or in the target programs. Please report problems as [issues](https://github.com/TimUx/opencrate/issues).
 
+## New in 0.2.0
+
+- **Import a music folder** – no DJ program needed: audio files (MP3, FLAC, WAV, AIFF, M4A/AAC/ALAC, OGG) with their tags, BPM and key; the folder structure can become crates. Then analyse, set cues and export. CLI: `opencrate import folder <dir>`.
+
 ## Downloads
 
 | System | File |
