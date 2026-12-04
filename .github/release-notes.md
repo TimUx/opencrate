@@ -1,4 +1,6 @@
-Free DJ library manager: import from Mixxx, Traktor, Rekordbox and M3U, manage playlists and hot cues, analyse BPM/key, and export for Traktor, Rekordbox or M3U – including a USB stick with the music files.
+Free DJ library manager: import from Mixxx, Traktor, Rekordbox XML and M3U, manage playlists, hot cues, loops and beat grids, analyse BPM/key, and export to Traktor, Rekordbox XML, M3U8, Mixxx, Serato DJ, Engine DJ or a CDJ/XDJ USB stick – including the music files.
+
+> **Early release (0.x).** The export formats are covered by tests, but most have not yet been checked on real players or in the target programs. Please report problems as [issues](https://github.com/TimUx/opencrate/issues).
 
 ## Downloads
 
