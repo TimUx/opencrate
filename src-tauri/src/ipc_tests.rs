@@ -352,3 +352,64 @@ fn export_commands_take_the_ui_options() {
     let preview = h.call("export_preview", json!({ "options": serato }));
     assert_eq!(preview["summary"]["tracks"], 0);
 }
+
+#[test]
+fn folder_import() {
+    let h = harness();
+    let dir = tempfile::tempdir().unwrap();
+    let set = dir.path().join("Set");
+    std::fs::create_dir_all(set.join("Warm Up")).unwrap();
+    std::fs::create_dir_all(set.join("Peak")).unwrap();
+    for (src, dst) in [
+        ("loop_124_am.flac", "Warm Up/a.flac"),
+        ("loop_124_am.mp3", "Warm Up/b.mp3"),
+        ("loop_124_am.m4a", "Peak/c.m4a"),
+        ("loop_124_am.ogg", "Peak/d.ogg"),
+    ] {
+        std::fs::copy(fixtures().join("audio").join(src), set.join(dst)).unwrap();
+    }
+
+    let preview = h.call(
+        "import_preview",
+        json!({ "format": "folder", "path": set, "lists": "tree" }),
+    );
+    assert_eq!(preview["summary"]["tracks"], 4);
+    assert_eq!(preview["summary"]["crates"], 2);
+    assert_eq!(preview["summary"]["folders"], 1);
+    assert_eq!(preview["warnings"].as_array().unwrap().len(), 0);
+    let report = h.call(
+        "import_apply",
+        json!({ "intoFolder": null, "replaceCues": false }),
+    );
+    assert_eq!(report["tracks_added"], 4);
+    let nodes = h.call("list_nodes", json!({}));
+    let mut names: Vec<&str> = nodes
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["name"].as_str().unwrap())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(names, ["Peak", "Set", "Warm Up"]);
+
+    // Importing again updates instead of duplicating.
+    h.call(
+        "import_preview",
+        json!({ "format": "folder", "path": set, "lists": "single" }),
+    );
+    let report = h.call(
+        "import_apply",
+        json!({ "intoFolder": null, "replaceCues": false }),
+    );
+    assert_eq!(
+        (
+            report["tracks_added"].clone(),
+            report["tracks_updated"].clone()
+        ),
+        (json!(0), json!(4))
+    );
+    assert_eq!(
+        h.call("list_tracks", json!({})).as_array().unwrap().len(),
+        4
+    );
+}

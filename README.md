@@ -24,6 +24,8 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
 
 ## Features
 
+- **Import** a music folder straight from the audio files: tags, BPM and key are read, and the
+  folder structure can become crates. Then analyse, set cues and export – no DJ program needed.
 - **Import** from Mixxx, Traktor, Rekordbox XML and M3U, including:
   - tracks and metadata;
   - playlists, crates and folders;
@@ -71,6 +73,7 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
 
 | Format | Import | Export |
 |---|---|---|
+| Music folder (MP3, FLAC, WAV, AIFF, M4A/AAC/ALAC, OGG) | ✔ (tags, folders → crates) | – |
 | Mixxx (`mixxxdb.sqlite`) | ✔ | ✔ (new database / separate profile) |
 | Traktor NML | ✔ | ✔ |
 | Rekordbox XML | ✔ | ✔ |
@@ -98,8 +101,9 @@ from source (see [Development](#development)).
 
 ## Quick start
 
-1. **Import:** In the sidebar choose **Import**, pick the source program and click **Read file**.
-   Check the preview, then click **Import**.
+1. **Import:** In the sidebar choose **Import**, pick the source and click **Read file** (or
+   **Read folder**). Check the preview, then click **Import**.
+   - **Music folder** takes audio files directly, no DJ program needed.
    - For Mixxx the default database path is filled in.
    - Quit Mixxx first, so all its changes are saved.
 2. **Check:** Click tracks to see their waveform and cues. Run **Analyse** for tracks without BPM or
@@ -121,6 +125,7 @@ The [User Guide](docs/USER_GUIDE.md) explains every view.
 opencrate info                               # library overview
 opencrate import mixxx                       # default Mixxx location; --dry-run for a preview
 opencrate import traktor collection.nml --into-folder Traktor
+opencrate import folder ~/Music/New          # audio files; one crate per folder (--lists single|none)
 # Three playlists to a USB stick for Traktor on Windows (stick mounted at /media/me/STICK):
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: --copy-files \
     --playlist "Warm Up" --playlist "Friday Set" --playlist "Gigs/Peak Time"

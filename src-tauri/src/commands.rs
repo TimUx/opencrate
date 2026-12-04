@@ -417,6 +417,7 @@ pub enum ImportFormat {
     Traktor,
     Rekordbox,
     M3u,
+    Folder,
 }
 
 #[derive(Serialize)]
@@ -438,6 +439,7 @@ pub async fn import_preview(
     state: State<'_, AppState>,
     format: ImportFormat,
     path: PathBuf,
+    lists: Option<import::folder::FolderLists>,
 ) -> CmdResult<ImportPreview> {
     let p = path.clone();
     let imported = tauri::async_runtime::spawn_blocking(move || match format {
@@ -445,6 +447,7 @@ pub async fn import_preview(
         ImportFormat::Traktor => import::traktor::read(&p),
         ImportFormat::Rekordbox => import::rekordbox::read(&p),
         ImportFormat::M3u => import::m3u::read(&p),
+        ImportFormat::Folder => import::folder::read(&p, lists.unwrap_or_default()),
     })
     .await
     .map_err(err)?

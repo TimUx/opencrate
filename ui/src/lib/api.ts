@@ -16,6 +16,7 @@ import type {
   ExportOptions,
   ExportPreview,
   ExportReport,
+  FolderLists,
   HistoryInfo,
   ImportFormat,
   ImportPreview,
@@ -59,7 +60,7 @@ export interface Backend {
   undo(): Promise<UndoResult>;
   redo(): Promise<UndoResult>;
   defaultMixxxPath(): Promise<string | null>;
-  importPreview(format: ImportFormat, path: string): Promise<ImportPreview>;
+  importPreview(format: ImportFormat, path: string, lists?: FolderLists): Promise<ImportPreview>;
   importApply(intoFolder: string | null, replaceCues: boolean): Promise<ImportReport>;
   exportPreview(options: ExportOptions): Promise<ExportPreview>;
   exportRun(options: ExportOptions): Promise<ExportReport>;
@@ -116,7 +117,7 @@ function createTauriBackend(): Backend {
     undo: () => call('undo'),
     redo: () => call('redo'),
     defaultMixxxPath: () => call('default_mixxx_path'),
-    importPreview: (format, path) => call('import_preview', { format, path }),
+    importPreview: (format, path, lists) => call('import_preview', { format, path, lists }),
     importApply: (intoFolder, replaceCues) => call('import_apply', { intoFolder, replaceCues }),
     exportPreview: (options) => call('export_preview', { options }),
     exportRun: (options) => call('export_run', { options }),

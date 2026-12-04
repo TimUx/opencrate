@@ -218,6 +218,7 @@ export function createMockBackend(): Backend {
   type Snapshot = { action: string; data: ReturnType<typeof buildLibrary> };
   const undoStack: Snapshot[] = [];
   let redoStack: Snapshot[] = [];
+  let lastImport = '';
   const copy = () => structuredClone({ ...db });
   const edit = (action: string) => {
     undoStack.push({ action, data: copy() });
@@ -382,8 +383,29 @@ export function createMockBackend(): Backend {
     undo: async () => replay(undoStack, redoStack),
     redo: async () => replay(redoStack, undoStack),
     defaultMixxxPath: async () => '/home/dj/.mixxx/mixxxdb.sqlite',
-    importPreview: async (_format, path) => {
+    importPreview: async (format, path, lists) => {
       await sleep(400);
+      lastImport = format;
+      if (format === 'folder')
+        return {
+          source: path,
+          summary: {
+            tracks: 86,
+            missing_files: 0,
+            hot_cues: 0,
+            cues: 0,
+            beatgrids: 0,
+            playlists: 0,
+            crates: lists === 'none' ? 0 : lists === 'single' ? 1 : 7,
+            folders: lists === 'tree' || !lists ? 2 : 0,
+          },
+          warnings: [
+            {
+              kind: 'skipped',
+              detail: `tags not readable, imported without: ${path}/Edits/broken.mp3`,
+            },
+          ],
+        };
       return {
         source: path,
         summary: {
@@ -417,7 +439,7 @@ export function createMockBackend(): Backend {
           crates: 4,
           folders: 0,
         },
-        tracks_added: 0,
+        tracks_added: lastImport === 'folder' ? 86 : 0,
         tracks_updated: 0,
         nodes_created: 0,
         nodes_updated: 0,

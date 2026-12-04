@@ -4,6 +4,7 @@
 //! Every importer only *reads* the foreign library and produces an [`ImportedLibrary`]
 //! (usable as preview). [`apply`] then merges it into the OpenCrate library in one transaction.
 
+pub mod folder;
 pub mod m3u;
 pub mod mixxx;
 pub mod rekordbox;
@@ -63,7 +64,7 @@ impl ImportedNode {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ImportedLibrary {
-    /// Source application id: `mixxx`, `traktor`, `rekordbox`, `m3u`.
+    /// Source application id: `mixxx`, `traktor`, `rekordbox`, `m3u`, `folder`.
     pub app: &'static str,
     pub tracks: Vec<ImportedTrack>,
     pub nodes: Vec<ImportedNode>,

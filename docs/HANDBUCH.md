@@ -14,7 +14,7 @@ CDJ/XDJ-Player, Engine-DJ-Player oder Serato schreiben.
 1. [Grundsätze: Was OpenCrate mit deinen Dateien macht](#1-grundsätze)
 2. [Installation und Start](#2-installation-und-start)
 3. [Die Oberfläche](#3-die-oberfläche)
-4. [Bibliothek importieren](#4-bibliothek-importieren)
+4. [Bibliothek importieren, auch aus einem Musikordner](#4-bibliothek-importieren)
 5. [Tracks finden: Suche, Filter, Spalten](#5-tracks-finden)
 6. [Playlists, Crates und Ordner](#6-playlists-crates-und-ordner)
 7. [Track-Panel: Abspielen, Cues, Loops, Beatgrid](#7-track-panel)
@@ -90,10 +90,11 @@ CDJ/XDJ-Player, Engine-DJ-Player oder Serato schreiben.
 ![Import aus Mixxx mit Vorschau](images/07-import.png)
 
 1. In der Seitenleiste **Import** wählen.
-2. Das Quellprogramm wählen:
+2. Die Quelle wählen:
 
    | Quelle | Datei |
    |---|---|
+   | **Musikordner** | Ein Ordner mit Audio-Dateien, auch ohne DJ-Programm (siehe unten). |
    | **Mixxx** | `mixxxdb.sqlite`. Den Standardpfad trägt OpenCrate selbst ein. Mixxx vorher beenden, damit alle Änderungen gespeichert sind. |
    | **Traktor** | `collection.nml` aus dem Traktor-Ordner, oder eine exportierte Playlist-NML. |
    | **Rekordbox XML** | In rekordbox: Datei → „Bibliothek exportieren“ → „Im xml-Format exportieren“. |
@@ -115,6 +116,34 @@ CDJ/XDJ-Player, Engine-DJ-Player oder Serato schreiben.
   angelegt.
 - Listen mit demselben Namen werden aktualisiert.
 - Tracks mit **BPM-Sperre** behalten ihr Beatgrid.
+
+### Musikordner importieren
+
+Ohne DJ-Programm geht es direkt von den Audio-Dateien aus:
+
+![Import eines Musikordners mit Vorschau](images/07-musikordner.png)
+
+1. Unter **Import** die Karte **Musikordner** wählen und mit **Durchsuchen …** den Ordner
+   auswählen. Unterordner werden mitgelesen; versteckte Ordner (`.name`) nicht.
+2. Gelesen werden MP3, FLAC, WAV, AIFF, M4A/AAC/ALAC und OGG. Titel, Interpret, Album, Genre,
+   Kommentar, Jahr, Tracknummer, BPM und Tonart kommen aus den Tags. Fehlt der Titel, nimmt
+   OpenCrate den Dateinamen; „Interpret - Titel.mp3“ wird dabei aufgeteilt.
+3. **Listen** legt fest, was aus den Ordnern wird:
+
+   | Option | Ergebnis |
+   |---|---|
+   | **Crate pro Ordner** | Die Ordnerstruktur wird übernommen: Jeder Ordner mit Musik wird zu einer Crate, Ordner mit Unterordnern zu Ordnern. |
+   | **Eine Crate** | Eine Crate mit dem Namen des Ordners und allen Tracks. |
+   | **Nur Tracks** | Die Tracks landen nur in der Sammlung. |
+
+4. **Ordner lesen** zeigt die Vorschau, **Importieren** übernimmt alles.
+5. Danach führt **Neue Tracks analysieren** direkt zur [Analyse](#9-analyse): BPM, Beatgrid, Tonart
+   und Wellenform. Anschließend Cues im [Track-Panel](#7-track-panel) setzen, Playlists anlegen und
+   [exportieren](#11-export).
+
+Die Audio-Dateien selbst ändert OpenCrate dabei nicht. Wer neue Musik in den Ordner legt, importiert
+ihn einfach noch einmal: Vorhandene Tracks werden erkannt, nur neue kommen hinzu, und die Crates
+werden an den Ordnerinhalt angepasst.
 
 ## 5. Tracks finden
 
@@ -407,6 +436,8 @@ Bibliothek wie die App.
 opencrate info                                   # Überblick über die Bibliothek
 opencrate import mixxx --dry-run                 # Vorschau des Mixxx-Imports
 opencrate import mixxx
+opencrate import folder ~/Musik/Neu              # Musikordner, eine Crate pro Ordner
+opencrate import folder ~/Musik/Neu --lists single   # … oder eine Crate (none: nur Tracks)
 opencrate analyze --library-tracks               # neue Tracks analysieren
 opencrate export traktor --out /media/ich/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"

@@ -22,6 +22,7 @@ const OUT =
 const TEXT = {
   de: {
     read: "Datei lesen",
+    readFolder: "Ordner lesen",
     drive: "Laufwerk",
     copy: "kopieren",
     analyze: "Analyse",
@@ -29,6 +30,7 @@ const TEXT = {
   },
   en: {
     read: "Read file",
+    readFolder: "Read folder",
     drive: "Drive letter",
     copy: "Copy audio",
     analyze: "Analyse",
@@ -42,6 +44,7 @@ const NAMES = {
     "03-metadaten": "03-metadata",
     "04-spalten": "04-columns",
     "06-rueckgaengig": "06-undo",
+    "07-musikordner": "07-folder",
     "09-analyse": "09-analysis",
     "10-einstellungen": "10-settings",
   },
@@ -222,7 +225,16 @@ try {
   }`);
   await shot("06-rueckgaengig", { x: 0, y: H - 110, width: W, height: 110 });
 
-  // Import with preview.
+  // Music folder import with preview (the first card).
+  await fresh();
+  await run(`async () => {
+    await click(byText('.sidebar nav .item', 'Import'), 400);
+    await input($('.view .field input'), '/home/dj/Music/New');
+    await click(byText('.actions .primary', '${TEXT.readFolder}'), 1200);
+  }`);
+  await shot("07-musikordner");
+
+  // Import from Mixxx with preview.
   await fresh();
   await run(`async () => {
     await click(byText('.sidebar nav .item', 'Import'), 400);

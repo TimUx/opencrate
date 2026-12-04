@@ -328,6 +328,25 @@ Mixxx uses the same library for its Engine export.
 - **Unverified:** behaviour on players and in Engine DJ Desktop. MP3 cue positions are written
   without an offset, like Mixxx does.
 
+## Music folder (audio files)
+
+Implementation: [`import/folder.rs`](../crates/opencrate-core/src/import/folder.rs). Import only.
+
+- Extensions: `mp3`, `flac`, `wav`, `aif`, `aiff`, `m4a`, `mp4`, `aac`, `alac`, `ogg` (the formats
+  the analysis decodes), case-insensitive. Hidden files/folders (`.name`) are skipped; symbolic
+  links to folders are not followed, links to files are.
+- Tags via [lofty](https://github.com/Serial-ATA/lofty-rs), primary tag first: title, artist,
+  album, genre, comment, year (`Year` or recording date), track number, BPM (`Bpm`, else
+  `IntegerBpm`; 20–400), initial key (classic, Camelot or Open Key). Duration, bitrate, sample rate,
+  size and modification time from the file. No cues: tags of other DJ programs (Serato markers,
+  Traktor/Rekordbox data in tags) are not read yet.
+- Without a title tag the file name is used; `Artist - Title` is split when there is no artist tag.
+- Lists (`--lists`): `tree` (default) – every folder with audio files becomes a crate, a folder with
+  sub-folders becomes a folder whose first child is a crate with its own files; `single` – one crate
+  named after the folder; `none` – tracks only. Entries are sorted naturally (`2` before `10`).
+- Source id is the absolute path, so importing the folder again updates the tracks and replaces the
+  crates' contents with the folder's current files.
+
 ## M3U / M3U8
 
 Implementation: [`import/m3u.rs`](../crates/opencrate-core/src/import/m3u.rs).

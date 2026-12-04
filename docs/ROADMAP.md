@@ -30,8 +30,9 @@ Legend: ✅ done · 🚧 in progress · ⬜ open · ⏸ deferred
 - ✅ Traktor NML 19/20: locations (Windows/macOS), info, tempo, key (0-based, verified with real Traktor Pro 4 data), lock, CUE_V2 incl. grid markers and colours, folder tree
 - ✅ Rekordbox XML: tracks, TEMPO (per-bar entries merged), POSITION_MARK, playlists by TrackID or Location
 - ✅ M3U / M3U8 (extended info, relative/Windows/URL paths, Latin-1 fallback)
+- ✅ Music folder: audio files read recursively (natural sort, hidden folders and folder links skipped), tags via lofty (title, artist, album, genre, comment, year, track number, BPM, key) and stream properties in parallel; folders become crates (per folder / one crate / none); title from "Artist - Title" file names; unreadable tags give a warning, not a skipped track. App: "Music folder" card with "Analyse new tracks" afterwards
 - ✅ Fixtures in `tests/fixtures/` and integration tests; formats documented with sources in [FORMATS.md](FORMATS.md)
-- ✅ CLI `opencrate import <mixxx|traktor|rekordbox|m3u> [path] [--into-folder] [--dry-run] [--json]`
+- ✅ CLI `opencrate import <folder|mixxx|traktor|rekordbox|m3u> [path] [--lists tree|single|none] [--into-folder] [--dry-run] [--json]`
 - ⬜ Check against real files: your Mixxx library, a Traktor Pro 4 `collection.nml`, a rekordbox 6/7 XML export
 - ⬜ Unverified: meaning of Traktor `LOCK`, Traktor `INFO COLOR` mapping
 

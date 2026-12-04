@@ -36,12 +36,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Import a library from another DJ application
+    /// Import a library from another DJ application, or audio files from a folder
     Import {
         format: ImportFormat,
-        /// Source file: mixxxdb.sqlite, .nml, rekordbox .xml or .m3u/.m3u8
+        /// Source: mixxxdb.sqlite, .nml, rekordbox .xml, .m3u/.m3u8, or a music folder
         /// (Mixxx: defaults to the standard location)
         path: Option<PathBuf>,
+        /// Folder import: one crate per folder (tree), one crate for everything (single), or
+        /// tracks only (none)
+        #[arg(long, value_enum, default_value = "tree")]
+        lists: Lists,
         /// Put imported playlists/crates into this top-level folder
         #[arg(long)]
         into_folder: Option<String>,
@@ -156,6 +160,25 @@ enum ImportFormat {
     Traktor,
     Rekordbox,
     M3u,
+    /// Audio files in a folder and its sub-folders
+    Folder,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Lists {
+    Tree,
+    Single,
+    None,
+}
+
+impl From<Lists> for import::folder::FolderLists {
+    fn from(l: Lists) -> Self {
+        match l {
+            Lists::Tree => Self::Tree,
+            Lists::Single => Self::Single,
+            Lists::None => Self::None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -284,6 +307,7 @@ fn main() -> Result<()> {
         Command::Import {
             format,
             path,
+            lists,
             into_folder,
             keep_existing_cues,
             dry_run,
@@ -292,6 +316,7 @@ fn main() -> Result<()> {
             cli.library,
             format,
             path,
+            lists.into(),
             ImportOptions {
                 into_folder,
                 replace_cues: !keep_existing_cues,
@@ -429,6 +454,7 @@ fn import(
     library: Option<PathBuf>,
     format: ImportFormat,
     path: Option<PathBuf>,
+    lists: import::folder::FolderLists,
     opts: ImportOptions,
     dry_run: bool,
     json: bool,
@@ -442,6 +468,7 @@ fn import(
             Some(p) => p,
             None => bail!("no Mixxx database found in the default locations – pass its path"),
         },
+        (None, ImportFormat::Folder) => bail!("pass the folder to import"),
         (None, _) => bail!("pass the file to import"),
     };
     let imported: ImportedLibrary = match format {
@@ -449,6 +476,7 @@ fn import(
         ImportFormat::Traktor => import::traktor::read(&path)?,
         ImportFormat::Rekordbox => import::rekordbox::read(&path)?,
         ImportFormat::M3u => import::m3u::read(&path)?,
+        ImportFormat::Folder => import::folder::read(&path, lists)?,
     };
     let summary = imported.summary();
     let report = if dry_run {

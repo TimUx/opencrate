@@ -17,7 +17,7 @@ The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players
 1. [Principles: what OpenCrate does with your files](#1-principles)
 2. [Installation and start](#2-installation-and-start)
 3. [The window](#3-the-window)
-4. [Importing a library](#4-importing-a-library)
+4. [Importing a library or a music folder](#4-importing-a-library)
 5. [Finding tracks: search, filters, columns](#5-finding-tracks)
 6. [Playlists, crates and folders](#6-playlists-crates-and-folders)
 7. [Track panel: playback, cues, loops, beat grid](#7-track-panel)
@@ -92,10 +92,11 @@ The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players
 ![Import from Mixxx with preview](images/en/07-import.png)
 
 1. Choose **Import** in the sidebar.
-2. Pick the source program:
+2. Pick the source:
 
    | Source | File |
    |---|---|
+   | **Music folder** | A folder of audio files, no DJ program needed (see below). |
    | **Mixxx** | `mixxxdb.sqlite`. OpenCrate fills in the default path itself. Quit Mixxx first, so all its changes are saved. |
    | **Traktor** | `collection.nml` from the Traktor folder, or an exported playlist NML. |
    | **Rekordbox XML** | In rekordbox: File → "Export Collection in xml format". |
@@ -115,6 +116,33 @@ The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players
 - Tracks are recognised by their origin and file path and updated, not duplicated.
 - Lists with the same name are updated.
 - Tracks with a **BPM lock** keep their beat grid.
+
+### Importing a music folder
+
+Without a DJ program you can start straight from your audio files:
+
+![Importing a music folder with preview](images/en/07-folder.png)
+
+1. Under **Import** choose the **Music folder** card and pick the folder with **Browse …**.
+   Sub-folders are read too; hidden folders (`.name`) are not.
+2. MP3, FLAC, WAV, AIFF, M4A/AAC/ALAC and OGG are read. Title, artist, album, genre, comment, year,
+   track number, BPM and key come from the tags. Without a title tag OpenCrate uses the file name and
+   splits "Artist - Title.mp3".
+3. **Lists** decides what the folders become:
+
+   | Option | Result |
+   |---|---|
+   | **Crate per folder** | Keeps the folder structure: every folder with music becomes a crate, folders with sub-folders become folders. |
+   | **One crate** | One crate named after the folder, with all tracks. |
+   | **Tracks only** | The tracks only go into the collection. |
+
+4. **Read folder** shows the preview, **Import** applies it.
+5. Then **Analyse new tracks** takes you to the [analysis](#9-analysis): BPM, beat grid, key and
+   waveform. After that set cues in the [track panel](#7-track-panel), build playlists and
+   [export](#11-export).
+
+OpenCrate does not change the audio files. When you add music to the folder, simply import it again:
+known tracks are recognised, only new ones are added, and the crates follow the folder's content.
 
 ## 5. Finding tracks
 
@@ -406,6 +434,8 @@ library as the app.
 opencrate info                                   # library overview
 opencrate import mixxx --dry-run                 # preview of the Mixxx import
 opencrate import mixxx
+opencrate import folder ~/Music/New              # music folder, one crate per folder
+opencrate import folder ~/Music/New --lists single   # … or one crate (none: tracks only)
 opencrate analyze --library-tracks               # analyse new tracks
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"

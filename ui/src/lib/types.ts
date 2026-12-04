@@ -114,7 +114,9 @@ export interface Warning {
   detail: string;
 }
 
-export type ImportFormat = 'mixxx' | 'traktor' | 'rekordbox' | 'm3u';
+export type ImportFormat = 'folder' | 'mixxx' | 'traktor' | 'rekordbox' | 'm3u';
+/** Folder import: one crate per folder, one crate for everything, or tracks only. */
+export type FolderLists = 'tree' | 'single' | 'none';
 
 export interface ImportSummary {
   tracks: number;
