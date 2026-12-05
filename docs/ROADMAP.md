@@ -118,3 +118,21 @@ Legend: ✅ done · 🚧 in progress · ⬜ open · ⏸ deferred
   - OpenCrate does not want to ship it either.
   - The rest would be straightforward: the schema is in libdjinterop's test data (`testdata/ref/onelibrary/v1/exportLibrary.db.sql`), the ANLZ files and `/Contents` are shared with the existing USB export, and writing would use rusqlite's `bundled-sqlcipher-vendored-openssl`.
   - Revisit if a key-free way appears, or with a key the user supplies.
+
+## Phase 9 – Library tools 🚧
+
+Planned on 2026-12-05, in this order. Items that need a database schema change are decided
+separately before they are built.
+
+- ⬜ Relocate missing files: search a folder for moved/renamed files (name, size, duration), update the paths; cues, grids and lists stay
+- ⬜ Auto cues: hot cues at phrase boundaries (intro, breakdown, drop, outro) from beat grid and energy; never overwrite existing pads
+- ⬜ Duplicates: find the same track twice (tags + duration, or identical files) and merge them into one (cues, rating, list entries)
+- ⬜ Edit several tracks at once in the metadata editor (genre, album, artist, year, rating, colour, comment)
+- ⬜ Automatic backups of the library before imports and other large changes; restore from the settings
+- ⬜ Quality check: transcoded "fake" bitrates (spectral cut-off), clipping, undecodable or truncated files
+- ⬜ Covers from the Cover Art Archive for tracks without one (cached, used by the exports)
+- ⬜ Write tags into the audio files (explicit opt-in per action)
+- ⬜ Watch folders: import new files from music folders automatically
+- ⬜ Export profiles: save an export setup ("Stick for Traktor at Max") and repeat it with one click
+- ⬜ Bring gig cues back: import cues from a used Rekordbox/Engine stick
+- ⏸ Needs a schema decision: smart playlists (rules), energy level and set planner, loudness (EBU R128) / auto gain
