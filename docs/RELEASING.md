@@ -20,7 +20,7 @@ Releases are built by [`.github/workflows/release.yml`](../.github/workflows/rel
    ```
 3. Commit, tag and push:
    ```bash
-   git commit -am "Release v0.2.0" && git tag v0.2.0 && git push --follow-tags
+   git commit -am "Release v0.2.0" && git tag -a v0.2.0 -m "OpenCrate 0.2.0" && git push --follow-tags
    ```
 4. The workflow creates a draft release, builds everything, uploads the files and then publishes
    the release. Versions `0.x` and versions with a suffix (`1.0.0-beta.1`) are marked as pre-release.

@@ -23,4 +23,4 @@ grep -q "^version = \"$version\"" Cargo.toml || { echo "failed to update Cargo.t
 cargo update --workspace --offline >/dev/null 2>&1 || cargo update --workspace >/dev/null
 
 echo "Version set to $version. Next:"
-echo "  git commit -am \"Release v$version\" && git tag v$version && git push --follow-tags"
+echo "  git commit -am \"Release v$version\" && git tag -a v$version -m \"OpenCrate $version\" && git push --follow-tags"
