@@ -14,6 +14,7 @@ import type {
   NodeId,
   NodeKind,
   Track,
+  TrackChange,
   TrackDetail,
   TrackId,
   UndoResult,
@@ -358,6 +359,12 @@ class AppState {
   async saveTrack(t: Track) {
     const saved = await this.guard(() => api.updateTrack($state.snapshot(t)));
     if (saved) this.replaceTrack(saved);
+  }
+
+  /** Sets the same fields on several tracks (one undo step). */
+  async saveTracks(ids: TrackId[], changes: TrackChange[]) {
+    const saved = await this.guard(() => api.updateTracks(ids, changes));
+    for (const t of saved ?? []) this.replaceTrack(t);
   }
 
   async saveCues(cues: Cue[]) {

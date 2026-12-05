@@ -292,6 +292,12 @@ Mehrere Grid-Klicks kurz hintereinander zählen beim Rückgängigmachen als ein 
 
 Unten stehen Dateipfad, Länge, Format und das Datum der Analyse.
 
+**Mehrere Tracks auf einmal:** Markierst du mehrere Tracks (Strg- oder Umschalt-Klick), zeigt der
+Editor Artist, Album, Genre, Jahr, Bewertung, Farbe und Kommentar. Felder, in denen die Tracks
+verschiedene Werte haben, stehen auf „(verschiedene)“. Eine Änderung gilt für alle markierten Tracks
+und lässt sich in einem Schritt rückgängig machen. Beim Genre schlägt das Feld die Genres aus der
+Bibliothek vor.
+
 **Cover:**
 - **Woher:** OpenCrate zeigt das im Track eingebettete Cover. Fehlt es, nimmt es ein Bild im selben
   Ordner (`cover.jpg`, `folder.jpg`, `front.jpg`, `album.jpg`, auch `.png`).

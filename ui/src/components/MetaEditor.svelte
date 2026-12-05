@@ -5,6 +5,7 @@
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/state.svelte';
   import type { Track } from '../lib/types';
+  import MultiMetaEditor from './MultiMetaEditor.svelte';
 
   // Edit a deep, reactive copy (bound inputs mutate it); save on blur/change.
   // eslint-disable-next-line svelte/prefer-writable-derived
@@ -32,14 +33,13 @@
       >✕</button
     >
   </header>
-  {#if draft}
+  {#if new Set(app.selectedIds).size > 1}
+    <MultiMetaEditor />
+  {:else if draft}
     {@const art = cover(draft.id, COVER_LARGE)}
     <div class="art" class:none={!art}>
       {#if art}<img src={art} alt={t('col.cover')} />{:else}<span>{t('meta.noCover')}</span>{/if}
     </div>
-    {#if app.selection.length > 1}
-      <p class="note">{t('meta.multi', { n: app.selection.length })}</p>
-    {/if}
     <label>{t('col.title')}<input bind:value={draft.title} onchange={() => commit()} /></label>
     <label>{t('col.artist')}<input bind:value={draft.artist} onchange={() => commit()} /></label>
     <label>{t('col.album')}<input bind:value={draft.album} onchange={() => commit()} /></label>
@@ -200,15 +200,15 @@
     color: var(--text-dim);
     font-size: 12px;
   }
-  label,
-  .field {
+  .meta :global(label),
+  .meta :global(.field) {
     display: flex;
     flex-direction: column;
     gap: 3px;
     font-size: 11px;
     color: var(--text-dim);
   }
-  label.check {
+  .meta :global(label.check) {
     flex-direction: row;
     align-items: center;
     gap: 6px;
@@ -218,16 +218,16 @@
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
-  input:not([type='checkbox']):not([type='color']),
-  select,
-  textarea {
+  .meta :global(input:not([type='checkbox']):not([type='color'])),
+  .meta :global(select),
+  .meta :global(textarea) {
     width: 100%;
   }
-  textarea {
+  .meta :global(textarea) {
     resize: vertical;
     font: inherit;
   }
-  .stars button {
+  .meta :global(.stars button) {
     background: none;
     border: none;
     font-size: 18px;
@@ -235,15 +235,18 @@
     cursor: pointer;
     padding: 0 2px;
   }
-  .stars button.on {
+  .meta :global(.stars button.on) {
     color: #f2c21b;
   }
-  .swatches {
+  .meta :global(.stars.mixed button.on) {
+    color: #f2c21b88;
+  }
+  .meta :global(.swatches) {
     display: flex;
     gap: 4px;
     align-items: center;
   }
-  .swatch {
+  .meta :global(.swatch) {
     width: 20px;
     height: 20px;
     border-radius: 50%;
@@ -253,10 +256,10 @@
     color: var(--text-dim);
     padding: 0;
   }
-  .swatch.on {
+  .meta :global(.swatch.on) {
     box-shadow: 0 0 0 2px var(--accent);
   }
-  input[type='color'] {
+  .meta :global(input[type='color']) {
     width: 22px;
     height: 22px;
     border: none;
@@ -279,7 +282,7 @@
   .path {
     word-break: break-all;
   }
-  .note {
+  .meta :global(.note) {
     color: var(--text-dim);
     font-size: 12px;
   }

@@ -29,6 +29,7 @@ import type {
   NodeKind,
   RelocateProgress,
   DuplicateGroup,
+  TrackChange,
   Merge,
   Relocation,
   TagsProgress,
@@ -60,6 +61,7 @@ export interface Backend {
   trackDetail(id: TrackId): Promise<TrackDetail>;
   trackWaveform(id: TrackId): Promise<WaveformData | null>;
   updateTrack(track: Track): Promise<Track>;
+  updateTracks(ids: TrackId[], changes: TrackChange[]): Promise<Track[]>;
   setCues(trackId: TrackId, cues: Cue[]): Promise<Cue[]>;
   /** Replaces the grid and sets the track's BPM (one undo step); returns the track. */
   setBeatMarkers(trackId: TrackId, markers: BeatMarker[], bpm: number | null): Promise<Track>;
@@ -128,6 +130,7 @@ function createTauriBackend(): Backend {
     trackDetail: (id) => call('track_detail', { id }),
     trackWaveform: async (id) => parseWaveform(await call<ArrayBuffer>('track_waveform', { id })),
     updateTrack: (track) => call('update_track', { track }),
+    updateTracks: (ids, changes) => call('update_tracks', { ids, changes }),
     setCues: (trackId, cues) => call('set_cues', { trackId, cues }),
     setBeatMarkers: (trackId, markers, bpm) => call('set_beat_markers', { trackId, markers, bpm }),
     deleteTracks: (ids) => call('delete_tracks', { ids }),
@@ -181,6 +184,7 @@ const EDITS = [
   'removeTracksFromNode',
   'setNodeTracks',
   'updateTrack',
+  'updateTracks',
   'setCues',
   'setBeatMarkers',
   'deleteTracks',

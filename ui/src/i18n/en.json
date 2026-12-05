@@ -88,7 +88,8 @@
   "cue.fade_out": "Fade out",
   "meta.title": "Metadata",
   "meta.close": "Close",
-  "meta.multi": "{n} tracks selected – edits apply to the loaded track only.",
+  "meta.multi": "{n} tracks selected – a change applies to all of them.",
+  "meta.mixed": "(mixed)",
   "meta.trackNo": "Track no.",
   "meta.bpmLocked": "BPM & grid locked (analysis keeps them)",
   "meta.noColor": "No colour",
@@ -293,5 +294,6 @@
   "missing.reason.size": "same size – check",
   "missing.reason.tags": "title and length – check",
   "autocue.done": "Auto cues: {cues} cues set on {tracks} tracks ({skipped} not analysed yet)",
-  "undo.merge_duplicates": "Merge duplicates"
+  "undo.merge_duplicates": "Merge duplicates",
+  "undo.update_tracks": "Edit several tracks"
 }

@@ -50,6 +50,34 @@ pub struct Track {
     pub missing: bool,
 }
 
+/// One field set to the same value on several tracks (multi-track editing).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrackChange {
+    Artist(String),
+    Album(String),
+    Genre(String),
+    Comment(String),
+    Year(Option<i32>),
+    /// 0 … 5
+    Rating(u8),
+    Color(Option<Rgb>),
+}
+
+impl TrackChange {
+    pub fn apply(&self, t: &mut Track) {
+        match self {
+            Self::Artist(v) => t.artist.clone_from(v),
+            Self::Album(v) => t.album.clone_from(v),
+            Self::Genre(v) => t.genre.clone_from(v),
+            Self::Comment(v) => t.comment.clone_from(v),
+            Self::Year(v) => t.year = *v,
+            Self::Rating(v) => t.rating = (*v).min(5),
+            Self::Color(v) => t.color = *v,
+        }
+    }
+}
+
 impl Track {
     pub fn new(path: impl Into<String>) -> Self {
         Self {

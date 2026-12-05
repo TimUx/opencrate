@@ -338,3 +338,13 @@ export interface Merge {
   keep: TrackId;
   remove: TrackId[];
 }
+
+/** One field set to the same value on several tracks. */
+export type TrackChange =
+  | { artist: string }
+  | { album: string }
+  | { genre: string }
+  | { comment: string }
+  | { year: number | null }
+  | { rating: number }
+  | { color: number | null };

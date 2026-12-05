@@ -290,6 +290,11 @@ Several grid clicks in quick succession count as one undo step.
 
 Below the fields are the file path, length, format and the date of analysis.
 
+**Several tracks at once:** when you select several tracks (Ctrl- or Shift-click), the editor shows
+artist, album, genre, year, rating, colour and comment. Fields where the tracks differ read
+"(mixed)". A change applies to all selected tracks and is undone in one step. The genre field
+suggests the genres already in the library.
+
 **Covers:**
 - **Source:** OpenCrate shows the cover embedded in the track. If there is none, it uses an image in
   the same folder (`cover.jpg`, `folder.jpg`, `front.jpg`, `album.jpg`, also `.png`).

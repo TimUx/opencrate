@@ -6,8 +6,8 @@ use rusqlite::{OptionalExtension, Row, params};
 use super::{Library, now};
 use crate::key::Key;
 use crate::model::{
-    BeatMarker, Cue, CueId, CueKind, HOT_CUE_SLOTS, LibraryStats, Track, TrackId, TrackSource,
-    Waveform,
+    BeatMarker, Cue, CueId, CueKind, HOT_CUE_SLOTS, LibraryStats, Track, TrackChange, TrackId,
+    TrackSource, Waveform,
 };
 use crate::{Error, Result};
 
@@ -180,6 +180,22 @@ impl Library {
             return Err(Error::NotFound("track", track.id));
         }
         Ok(())
+    }
+
+    /// Sets the same fields on several tracks (atomically); returns the changed tracks.
+    pub fn change_tracks(&self, ids: &[TrackId], changes: &[TrackChange]) -> Result<Vec<Track>> {
+        self.transaction(|lib| {
+            let mut out = Vec::with_capacity(ids.len());
+            for &id in ids {
+                let mut t = lib.track(id)?.ok_or(Error::NotFound("track", id))?;
+                for c in changes {
+                    c.apply(&mut t);
+                }
+                lib.update_track(&t)?;
+                out.push(t);
+            }
+            Ok(out)
+        })
     }
 
     pub fn track(&self, id: TrackId) -> Result<Option<Track>> {

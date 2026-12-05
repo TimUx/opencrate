@@ -53,6 +53,7 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::track_detail,
         commands::track_waveform,
         commands::update_track,
+        commands::update_tracks,
         commands::set_cues,
         commands::set_beat_markers,
         commands::delete_tracks,

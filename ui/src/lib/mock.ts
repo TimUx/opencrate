@@ -390,6 +390,15 @@ export function createMockBackend(): Backend {
       db.tracks[i] = { ...db.tracks[i], ...t, path: db.tracks[i].path };
       return structuredClone(db.tracks[i]);
     },
+    updateTracks: async (ids, changes) => {
+      edit('update_tracks');
+      return ids.map((id) => {
+        const t = track(id);
+        for (const c of changes) Object.assign(t, c);
+        t.rating = Math.min(5, t.rating);
+        return structuredClone(t);
+      });
+    },
     setCues: async (trackId, cues) => {
       edit('set_cues');
       const stored = cues.map((c) => ({ ...c, track_id: trackId, id: c.id || nextCue++ }));

@@ -487,3 +487,32 @@ fn merging_duplicates_is_one_undo_step() {
         n
     );
 }
+
+#[test]
+fn editing_several_tracks_is_one_undo_step() {
+    let h = harness();
+    import_fixtures(&h);
+    let tracks = h.call("list_tracks", json!({}));
+    let ids: Vec<Value> = tracks
+        .as_array()
+        .unwrap()
+        .iter()
+        .take(2)
+        .map(|t| t["id"].clone())
+        .collect();
+    let saved = h.call(
+        "update_tracks",
+        json!({ "ids": ids, "changes": [{ "genre": "Minimal" }, { "year": null }, { "rating": 7 }, { "color": 255 }] }),
+    );
+    for t in saved.as_array().unwrap() {
+        assert_eq!(t["genre"], "Minimal");
+        assert_eq!(t["year"], Value::Null);
+        assert_eq!(t["rating"], 5);
+        assert_eq!(t["color"], 255);
+    }
+    let undone = h.call("undo", json!({}));
+    assert_eq!(undone["action"], "update_tracks");
+    let after = h.call("list_tracks", json!({}));
+    assert_eq!(after[0]["genre"], tracks[0]["genre"]);
+    assert_eq!(after[1]["rating"], tracks[1]["rating"]);
+}

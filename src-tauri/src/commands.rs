@@ -19,7 +19,7 @@ use opencrate_core::export::{self, ExportOptions, ExportSummary};
 use opencrate_core::import::{self, ImportOptions, ImportSummary, ImportedLibrary, Warning};
 use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::model::{
-    BeatMarker, Cue, LibraryStats, Node, NodeId, NodeKind, Track, TrackId,
+    BeatMarker, Cue, LibraryStats, Node, NodeId, NodeKind, Track, TrackChange, TrackId,
 };
 use opencrate_core::relocate::{self, Move, Relocation};
 use opencrate_core::tagging::{self, LookupOptions, TagUpdate, TrackMatches};
@@ -305,6 +305,18 @@ pub fn update_track(state: State<'_, AppState>, track: Track) -> CmdResult<Track
         t.bpm_locked = track.bpm_locked;
         lib.update_track(&t)?;
         Ok(t)
+    })
+}
+
+/// Sets the same fields on several tracks, as one undo step.
+#[tauri::command]
+pub fn update_tracks(
+    state: State<'_, AppState>,
+    ids: Vec<TrackId>,
+    changes: Vec<TrackChange>,
+) -> CmdResult<Vec<Track>> {
+    state.edit("update_tracks", None, |lib| {
+        lib.change_tracks(&ids, &changes)
     })
 }
 
