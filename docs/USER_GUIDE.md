@@ -529,6 +529,8 @@ The metadata you edit in OpenCrate is first stored in the library only. To let o
 
 OpenCrate backs up the library by itself:
 - once a day at start-up,
+- before a new OpenCrate version upgrades the library (the old version can still open that
+  backup),
 - before every import,
 - before merging duplicates,
 - before an analysis with **"Overwrite existing BPM, grid and key"**.

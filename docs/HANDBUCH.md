@@ -540,6 +540,8 @@ Tracks und wählst im Rechtsklick-Menü **Tags in die Dateien schreiben**.
 
 OpenCrate sichert die Bibliothek selbst:
 - einmal am Tag beim Start,
+- bevor eine neue OpenCrate-Version die Bibliothek umstellt (die alte Version kann dieses Backup
+  weiter öffnen),
 - vor jedem Import,
 - vor dem Zusammenführen von Duplikaten,
 - vor einer Analyse mit **„Vorhandene BPM, Grids und Tonarten überschreiben“**.

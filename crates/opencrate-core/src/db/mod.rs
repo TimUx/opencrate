@@ -47,18 +47,32 @@ impl Library {
         )?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
-        Self::init(conn)
+        Self::init(conn, Some(path))
     }
 
     /// A temporary library, used by tests and dry runs.
     pub fn open_in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?)
+        Self::init(Connection::open_in_memory()?, None)
     }
 
-    fn init(conn: Connection) -> Result<Self> {
+    /// `path`: the library file; an existing library gets a backup before its schema is upgraded,
+    /// so the previous OpenCrate version can still open that copy.
+    fn init(conn: Connection, path: Option<&Path>) -> Result<Self> {
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         let lib = Self { conn };
+        let current = lib.schema_version()?;
+        if let Some(path) = path
+            && current > 0
+            && current < SCHEMA_VERSION
+        {
+            let info = crate::backup::create(
+                &lib,
+                &crate::backup::dir_for(path),
+                &format!("before_schema_{SCHEMA_VERSION}"),
+            )?;
+            tracing::info!(backup = %info.path.display(), "backup before library upgrade");
+        }
         lib.migrate()?;
         Ok(lib)
     }
@@ -152,6 +166,37 @@ mod tests {
         let lib = Library::open(&path).unwrap();
         assert_eq!(lib.schema_version().unwrap(), SCHEMA_VERSION);
         assert_eq!(lib.tracks().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn backup_before_upgrade() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lib.sqlite");
+        // A library as the first release wrote it.
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(MIGRATIONS[0]).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
+        drop(conn);
+        let lib = Library::open(&path).unwrap();
+        assert_eq!(lib.schema_version().unwrap(), SCHEMA_VERSION);
+        let backups = crate::backup::list(&crate::backup::dir_for(&path)).unwrap();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(backups[0].reason, format!("before_schema_{SCHEMA_VERSION}"));
+        let old = Connection::open(&backups[0].path).unwrap();
+        let v: i64 = old
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, 1);
+        // Up to date: no further backup; a new library gets none either.
+        drop(lib);
+        drop(Library::open(&path).unwrap());
+        drop(Library::open(dir.path().join("new.sqlite")).unwrap());
+        assert_eq!(
+            crate::backup::list(&crate::backup::dir_for(&path))
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     #[test]
