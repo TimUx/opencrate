@@ -540,6 +540,8 @@ replaces the copies, and with them the Serato data inside. The checklist for rea
 | **Key notation** | Camelot (8A), Open Key (1m) or classic (Am) |
 | **Tempo range** for analysis | Default 85–175 BPM |
 | **Compute backend** | Automatic, CPU or GPU. Both give the same results; Automatic picks the faster one. |
+| **AcoustID key** | Your own key for recognising tracks by their sound (see [Completing tags online](#completing-tags-online)) |
+| **Watch folders** | Music folders whose new files OpenCrate imports at start-up and every 15 minutes while it runs. As with the music folder import, choose "Crate per folder", "One crate" or "Tracks only"; existing crates grow with the folder. A drive that is not connected is skipped. **Check now** looks right away. |
 
 | Key | Function |
 |---|---|
@@ -579,6 +581,7 @@ opencrate auto-cues                              # auto cues for all analysed tr
 opencrate backup                                 # make a backup; --restore <file> restores one
 opencrate quality                                # check the quality of all tracks; --file <file>
 opencrate covers                                 # download missing covers from the Cover Art Archive
+opencrate watch ~/Music/New                      # import new files (e.g. from cron)
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/me/STICK --copy-files --playlist "Friday Set"

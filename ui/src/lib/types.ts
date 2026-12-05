@@ -403,3 +403,9 @@ export interface CoverReport {
   failed: [TrackId, string][];
   cancelled: boolean;
 }
+
+export interface WatchReport {
+  folders: number;
+  tracks_added: number;
+  unavailable: string[];
+}

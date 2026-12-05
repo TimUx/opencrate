@@ -25,6 +25,9 @@
     await app.loadAll();
     const devices = (await app.guard(() => api.computeDevices())) ?? [];
     device = devices[0] ?? null;
+    // Watch folders: shortly after start-up, then every 15 minutes.
+    setTimeout(() => app.watchScan(), 3000);
+    setInterval(() => app.watchScan(), 15 * 60 * 1000);
   });
 
   function typing(e: KeyboardEvent): boolean {

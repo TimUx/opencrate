@@ -138,6 +138,7 @@ fn applies_into_library_and_reimports_without_duplicates() {
     let opts = ImportOptions {
         into_folder: Some("Mixxx".into()),
         replace_cues: true,
+        ..Default::default()
     };
     let report = import::apply(&lib, &imported, &opts).unwrap();
     assert_eq!((report.tracks_added, report.tracks_updated), (3, 0));

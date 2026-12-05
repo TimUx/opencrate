@@ -336,5 +336,13 @@
   "covers.run": "Download covers ({n} tracks)",
   "covers.progress": "{done} / {total} · {found} covers found",
   "covers.done": "{found} covers downloaded · {had} already had one · {missing} without a sure match",
-  "covers.failed": "{n} errors (network?)"
+  "covers.failed": "{n} errors (network?)",
+  "settings.watch": "Watch folders",
+  "settings.watchHint": "New audio files in these folders are imported at start-up and every 15 minutes while OpenCrate runs. Their crates grow with the folder.",
+  "settings.watchAdd": "Add folder",
+  "settings.watchRemove": "Remove",
+  "settings.watchNow": "Check now",
+  "watch.added": "Imported {n} new tracks from the watch folders",
+  "watch.nothing": "No new files in the watch folders",
+  "watch.unavailable": "Not available: {dirs}"
 }

@@ -734,6 +734,10 @@ export function createMockBackend(): Backend {
       }
       return out;
     },
+    watchScan: async (folders) => {
+      await sleep(200);
+      return { folders: folders.length, tracks_added: 0, unavailable: [] };
+    },
     coversFetch: async (ids) => {
       cancelled = false;
       const list = db.tracks.filter((t) => !t.missing && (!ids.length || ids.includes(t.id)));

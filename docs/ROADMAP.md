@@ -132,7 +132,7 @@ separately before they are built.
 - ✅ Quality check: full decode at the file's rate; transcodes from a steep spectral edge (≥ 25 dB drop within 1 kHz above 11 kHz; flagged below 19.5 kHz for lossless, below 17 kHz for ≥ 256 kbit/s), clipping (≥ 30 runs of 3 full-scale samples per minute), truncation (> 3 s short), decode errors. Verified with ffmpeg-made transcodes. Report only, "Create crate" for the flagged tracks. Tools view, CLI `opencrate quality [--file]`
 - ✅ Covers from the Cover Art Archive for tracks without one: release group found via the stored recording id or a sure search match (≥ 0.9), front-500 image cached in `covers/` next to the library (file name = hash of the audio path), used by `cover::find` after embedded and folder covers, so the table, panel and CDJ export get it. Tags view, CLI `opencrate covers`. Verified live
 - ⬜ Write tags into the audio files (explicit opt-in per action)
-- ⬜ Watch folders: import new files from music folders automatically
+- ✅ Watch folders (no file-system watcher, no new dependency): at start-up and every 15 minutes while the app runs, the folders are walked and only files whose path is not in the library are read and imported; their crates are appended to the existing ones (`ImportOptions::append_to_lists`); missing drives are skipped; backup before importing. Settings, CLI `opencrate watch <folders>` for cron
 - ⬜ Export profiles: save an export setup ("Stick for Traktor at Max") and repeat it with one click
 - ⬜ Bring gig cues back: import cues from a used Rekordbox/Engine stick
 - ⏸ Needs a schema decision: smart playlists (rules), energy level and set planner, loudness (EBU R128) / auto gain

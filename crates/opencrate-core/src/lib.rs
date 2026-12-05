@@ -21,6 +21,7 @@ pub mod model;
 pub mod quality;
 pub mod relocate;
 pub mod tagging;
+pub mod watch;
 
 pub use db::Library;
 pub use error::{Error, Result};

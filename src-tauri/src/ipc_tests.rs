@@ -572,3 +572,37 @@ fn backups_and_restore() {
     );
     h.call("backup_delete", json!({ "path": mine["path"] }));
 }
+
+#[test]
+fn watch_folders_import_new_files() {
+    let h = harness();
+    let dir = tempfile::tempdir().unwrap();
+    let music = dir.path().join("Music");
+    std::fs::create_dir_all(&music).unwrap();
+    let report = h.call(
+        "watch_scan",
+        json!({ "folders": [music, dir.path().join("gone")], "lists": "tree" }),
+    );
+    assert_eq!(report["tracks_added"], 0);
+    assert_eq!(report["unavailable"].as_array().unwrap().len(), 1);
+
+    std::fs::copy(
+        fixtures().join("audio/loop_124_am.mp3"),
+        music.join("a.mp3"),
+    )
+    .unwrap();
+    let report = h.call(
+        "watch_scan",
+        json!({ "folders": [music], "lists": "single" }),
+    );
+    assert_eq!(report["tracks_added"], 1);
+    assert_eq!(
+        h.call("list_tracks", json!({})).as_array().unwrap().len(),
+        1
+    );
+    let report = h.call(
+        "watch_scan",
+        json!({ "folders": [music], "lists": "single" }),
+    );
+    assert_eq!(report["tracks_added"], 0);
+}

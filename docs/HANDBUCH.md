@@ -547,6 +547,8 @@ Player steht in [HARDWARE_TEST.md](HARDWARE_TEST.md), Details zu jedem Format in
 | **Tonart-Schreibweise** | Camelot (8A), Open Key (1m) oder klassisch (Am) |
 | **Tempobereich** für die Analyse | Standard 85–175 BPM |
 | **Rechen-Backend** | Automatisch, CPU oder GPU. Beide liefern dieselben Ergebnisse; Automatisch wählt das schnellere. |
+| **AcoustID-Schlüssel** | Dein eigener Schlüssel für das Erkennen am Klang (siehe [Tags online ergänzen](#tags-online-ergänzen)) |
+| **Überwachte Ordner** | Musikordner, deren neue Dateien OpenCrate beim Start und alle 15 Minuten importiert, solange es läuft. Wie beim Musikordner-Import wählst du „Crate pro Ordner“, „Eine Crate“ oder „Nur Tracks“; bestehende Crates wachsen mit dem Ordner mit. Ein nicht angeschlossenes Laufwerk wird übersprungen. **Jetzt prüfen** sucht sofort. |
 
 | Taste | Funktion |
 |---|---|
@@ -586,6 +588,7 @@ opencrate auto-cues                              # Auto-Cues für alle analysier
 opencrate backup                                 # Backup anlegen; --restore <datei> stellt her
 opencrate quality                                # Qualität aller Tracks prüfen; --file <datei>
 opencrate covers                                 # fehlende Cover aus dem Cover Art Archive laden
+opencrate watch ~/Musik/Neu                      # neue Dateien importieren (z. B. per cron)
 opencrate export traktor --out /media/ich/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/ich/STICK --copy-files --playlist "Friday Set"

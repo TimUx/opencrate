@@ -26,6 +26,7 @@ use opencrate_core::quality::{self, QualityReport};
 use opencrate_core::relocate::{self, Move, Relocation};
 use opencrate_core::tagging::covers::CoverReport;
 use opencrate_core::tagging::{self, LookupOptions, TagUpdate, TrackMatches};
+use opencrate_core::watch::{self, WatchReport};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
@@ -517,6 +518,7 @@ pub fn import_apply(
     let opts = ImportOptions {
         into_folder: into_folder.filter(|s| !s.trim().is_empty()),
         replace_cues,
+        ..Default::default()
     };
     let lib = state.lib();
     state.backup(&lib, "import");
@@ -680,6 +682,44 @@ pub fn auto_cues(
     state.edit("auto_cues", None, |lib| {
         autocue::apply(lib, &tracks, replace)
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Watch folders
+
+/// Imports audio files below the watch folders that are not in the library yet.
+#[tauri::command]
+pub async fn watch_scan(
+    state: State<'_, AppState>,
+    folders: Vec<PathBuf>,
+    lists: import::folder::FolderLists,
+) -> CmdResult<WatchReport> {
+    let _job = state.start_job()?;
+    let path = state.path.clone();
+    let scan_folders = folders.clone();
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        watch::find_new(&Library::open(&path)?, &scan_folders, lists)
+    })
+    .await
+    .map_err(err)
+    .and_then(|r| r.map_err(err));
+    let result = found.and_then(|found| {
+        if found.tracks() == 0 {
+            return Ok(WatchReport {
+                folders: folders.len(),
+                unavailable: found.unavailable,
+                ..Default::default()
+            });
+        }
+        let lib = state.lib();
+        state.backup(&lib, "import");
+        let report = watch::import(&lib, &found, folders.len()).map_err(err);
+        drop(lib);
+        state.clear_history();
+        report
+    });
+    state.end_job();
+    result
 }
 
 // ---------------------------------------------------------------------------------------------

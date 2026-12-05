@@ -53,6 +53,15 @@ pub fn audio_files(root: &Path) -> Vec<PathBuf> {
 
 /// Reads all audio files below `root` (or `root` itself when it is a file).
 pub fn read(root: &Path, lists: FolderLists) -> Result<ImportedLibrary> {
+    read_where(root, lists, &|_| true)
+}
+
+/// Like [`read`], but only for the files `keep` accepts (lists contain only those files).
+pub fn read_where(
+    root: &Path,
+    lists: FolderLists,
+    keep: &(dyn Fn(&Path) -> bool + Sync),
+) -> Result<ImportedLibrary> {
     let mut out = ImportedLibrary {
         app: "folder",
         ..Default::default()
@@ -65,7 +74,7 @@ pub fn read(root: &Path, lists: FolderLists) -> Result<ImportedLibrary> {
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| root.to_string_lossy().into_owned());
 
-    let tree = if meta.is_dir() {
+    let mut tree = if meta.is_dir() {
         scan(root, &name, &mut out.warnings)
     } else {
         Dir {
@@ -74,6 +83,7 @@ pub fn read(root: &Path, lists: FolderLists) -> Result<ImportedLibrary> {
             dirs: Vec::new(),
         }
     };
+    tree.retain(keep);
 
     // Flatten in tree order, then read the tags in parallel.
     let mut paths = Vec::new();
@@ -118,6 +128,16 @@ struct Dir {
 }
 
 impl Dir {
+    /// Keeps the files `keep` accepts and drops folders left empty.
+    fn retain(&mut self, keep: &(dyn Fn(&Path) -> bool + Sync)) {
+        self.files.retain(|f| keep(f));
+        for d in &mut self.dirs {
+            d.retain(keep);
+        }
+        self.dirs
+            .retain(|d| !d.files.is_empty() || !d.dirs.is_empty());
+    }
+
     fn collect(&self, out: &mut Vec<PathBuf>) {
         out.extend(self.files.iter().cloned());
         for d in &self.dirs {

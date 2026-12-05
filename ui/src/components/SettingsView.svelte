@@ -5,7 +5,7 @@
   import { formatKey, type KeyNotation } from '../lib/format';
   import { i18n, setLocale, t } from '../lib/i18n.svelte';
   import { app } from '../lib/state.svelte';
-  import type { AppInfo, BackendChoice, DeviceInfo } from '../lib/types';
+  import type { AppInfo, BackendChoice, DeviceInfo, FolderLists } from '../lib/types';
 
   let info = $state<AppInfo | null>(null);
   let devices = $state<DeviceInfo[]>([]);
@@ -20,6 +20,15 @@
 
   function update() {
     app.saveSettings();
+  }
+
+  const lists: FolderLists[] = ['tree', 'single', 'none'];
+  async function addWatch() {
+    const dir = await api.pickFolder();
+    if (!dir || app.settings.watchFolders.includes(dir)) return;
+    app.settings.watchFolders = [...app.settings.watchFolders, dir];
+    update();
+    await app.watchScan(true);
   }
 
   const shortcuts: [string, Parameters<typeof t>[0]][] = [
@@ -112,6 +121,41 @@
   </section>
 
   <section>
+    <h2>{t('settings.watch')}</h2>
+    <small class="dim">{t('settings.watchHint')}</small>
+    <ul class="plain watch">
+      {#each app.settings.watchFolders as dir (dir)}
+        <li>
+          <span class="dir">{dir}</span>
+          <button
+            onclick={() => {
+              app.settings.watchFolders = app.settings.watchFolders.filter((d) => d !== dir);
+              update();
+            }}>{t('settings.watchRemove')}</button
+          >
+        </li>
+      {/each}
+    </ul>
+    <div class="actions">
+      <button onclick={addWatch}>{t('settings.watchAdd')}</button>
+      <div class="seg">
+        {#each lists as l (l)}
+          <button
+            class:on={app.settings.watchLists === l}
+            onclick={() => {
+              app.settings.watchLists = l;
+              update();
+            }}>{t(`import.lists.${l}`)}</button
+          >
+        {/each}
+      </div>
+      <button disabled={!app.settings.watchFolders.length} onclick={() => app.watchScan(true)}
+        >{t('settings.watchNow')}</button
+      >
+    </div>
+  </section>
+
+  <section>
     <h2>{t('settings.devices')}</h2>
     <ul class="plain">
       {#each devices as d (d.name + d.backend)}<li>
@@ -134,6 +178,14 @@
 </div>
 
 <style>
+  .watch li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .watch .dir {
+    overflow-wrap: anywhere;
+  }
   .keys {
     display: grid;
     grid-template-columns: auto 1fr;

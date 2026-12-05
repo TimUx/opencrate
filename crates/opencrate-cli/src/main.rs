@@ -178,6 +178,17 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Import the audio files below these folders that are not in the library yet (run it from
+    /// cron or a scheduled task to watch the folders)
+    Watch {
+        #[arg(required = true)]
+        folders: Vec<PathBuf>,
+        /// Lists for the new files: tree = crate per folder (added to existing ones)
+        #[arg(long, value_enum, default_value = "tree")]
+        lists: Lists,
+        #[arg(long)]
+        json: bool,
+    },
     /// Download covers from the Cover Art Archive for tracks without one
     Covers {
         /// Track ids (default: all)
@@ -403,6 +414,7 @@ fn main() -> Result<()> {
             ImportOptions {
                 into_folder,
                 replace_cues: !keep_existing_cues,
+                ..Default::default()
             },
             dry_run,
             json,
@@ -493,6 +505,31 @@ fn main() -> Result<()> {
                 )?;
             }
             duplicates_cmd(&lib, merge, json)?;
+        }
+        Command::Watch {
+            folders,
+            lists,
+            json,
+        } => {
+            let path = library_path(cli.library)?;
+            let lib = Library::open(&path)?;
+            let found = opencrate_core::watch::find_new(&lib, &folders, lists.into())?;
+            if found.tracks() > 0 {
+                opencrate_core::backup::automatic(
+                    &lib,
+                    &opencrate_core::backup::dir_for(&path),
+                    "import",
+                )?;
+            }
+            let report = opencrate_core::watch::import(&lib, &found, folders.len())?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                for d in &report.unavailable {
+                    eprintln!("not available: {}", d.display());
+                }
+                println!("Watch: {} new tracks", report.tracks_added);
+            }
         }
         Command::Covers {
             ids,

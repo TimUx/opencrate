@@ -14,6 +14,7 @@ import type {
   NodeId,
   NodeKind,
   Track,
+  FolderLists,
   TrackChange,
   TrackDetail,
   TrackId,
@@ -69,6 +70,9 @@ export interface Settings {
   autoCuesAfterAnalysis: boolean;
   /** The user's own AcoustID application key (acoustid.org/new-application); empty = none. */
   acoustidKey: string;
+  /** Music folders whose new files are imported at start-up and every 15 minutes. */
+  watchFolders: string[];
+  watchLists: FolderLists;
 }
 
 const SETTINGS_KEY = 'opencrate.settings';
@@ -83,6 +87,8 @@ function loadSettings(): Settings {
     columnWidths: {},
     acoustidKey: '',
     autoCuesAfterAnalysis: false,
+    watchFolders: [],
+    watchLists: 'tree',
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -125,6 +131,28 @@ class AppState {
   busy = $state(false);
   /** Tracks handed to the analysis view from the table's context menu. */
   analyzeQueue = $state<{ ids: TrackId[]; overwrite: boolean } | null>(null);
+  /** Imports new files from the watch folders. `manual` also reports when nothing was new;
+   *  automatic looks stay silent when another job is running. */
+  async watchScan(manual = false) {
+    const folders = this.settings.watchFolders;
+    if (!folders.length) return;
+    let r;
+    try {
+      r = await api.watchScan(folders, this.settings.watchLists);
+    } catch (e) {
+      if (manual) this.toast(String(e), 'error');
+      return;
+    }
+    if (r.tracks_added) {
+      await this.loadAll();
+      this.toast(t('watch.added', { n: r.tracks_added }));
+    } else if (manual) {
+      this.toast(t('watch.nothing'));
+    }
+    if (manual && r.unavailable.length)
+      this.toast(t('watch.unavailable', { dirs: r.unavailable.join(', ') }), 'error');
+  }
+
   /** Sets auto cues on `ids` and reports the result. */
   async autoCues(ids: TrackId[], replace: boolean) {
     const r = await this.guard(() => api.autoCues(ids, replace));

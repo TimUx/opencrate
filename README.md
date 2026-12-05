@@ -24,8 +24,9 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
 
 ## Features
 
-- **Import** a music folder straight from the audio files: tags, BPM and key are read, and the
-  folder structure can become crates. Then analyse, set cues and export – no DJ program needed.
+- **Import** a music folder straight from the audio files, or watch it for new files: tags, BPM and
+  key are read, and the folder structure can become crates. Then analyse, set cues and export – no
+  DJ program needed.
 - **Import** from Mixxx, Traktor, Rekordbox XML and M3U, including:
   - tracks and metadata;
   - playlists, crates and folders;

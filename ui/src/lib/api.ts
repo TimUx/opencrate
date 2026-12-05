@@ -29,6 +29,7 @@ import type {
   NodeKind,
   RelocateProgress,
   DuplicateGroup,
+  WatchReport,
   CoverProgress,
   CoverReport,
   QualityProgress,
@@ -91,6 +92,7 @@ export interface Backend {
   autoCues(tracks: TrackId[], replace: boolean): Promise<AutoCueReport>;
   /** Re-checks all files; returns the number of missing tracks. */
   missingRefresh(): Promise<number>;
+  watchScan(folders: string[], lists: FolderLists): Promise<WatchReport>;
   coversFetch(tracks: TrackId[], acoustidKey: string | null): Promise<CoverReport>;
   onCoversProgress(cb: (p: CoverProgress) => void): Promise<UnlistenFn>;
   qualityCheck(tracks: TrackId[]): Promise<QualityReport>;
@@ -167,6 +169,7 @@ function createTauriBackend(): Backend {
     onTagsProgress: (cb) => listen<TagsProgress>('tags-progress', (e) => cb(e.payload)),
     autoCues: (tracks, replace) => call('auto_cues', { tracks, replace }),
     missingRefresh: () => call('missing_refresh'),
+    watchScan: (folders, lists) => call('watch_scan', { folders, lists }),
     coversFetch: (tracks, acoustidKey) => call('covers_fetch', { tracks, acoustidKey }),
     onCoversProgress: (cb) => listen<CoverProgress>('covers-progress', (e) => cb(e.payload)),
     qualityCheck: (tracks) => call('quality_check', { tracks }),

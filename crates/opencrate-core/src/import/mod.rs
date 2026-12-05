@@ -136,6 +136,9 @@ pub struct ImportOptions {
     /// For tracks that already exist: replace their cues and beatgrid with the imported ones
     /// (only when the import has any). Metadata is always merged.
     pub replace_cues: bool,
+    /// Add the imported tracks to existing playlists/crates instead of replacing their contents
+    /// (watch folders import only the new files).
+    pub append_to_lists: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -209,7 +212,14 @@ pub fn apply(
             Some(name) => Some(ensure_node(lib, None, name, NodeKind::Folder, &mut report)?),
             None => None,
         };
-        store_nodes(lib, parent, &imported.nodes, &ids, &mut report)?;
+        store_nodes(
+            lib,
+            parent,
+            &imported.nodes,
+            &ids,
+            opts.append_to_lists,
+            &mut report,
+        )?;
         Ok(report)
     })
 }
@@ -276,6 +286,7 @@ fn store_nodes(
     parent: Option<NodeId>,
     nodes: &[ImportedNode],
     ids: &[TrackId],
+    append: bool,
     report: &mut ImportReport,
 ) -> Result<()> {
     for n in nodes {
@@ -291,9 +302,13 @@ fn store_nodes(
                 .iter()
                 .filter_map(|&i| ids.get(i).copied())
                 .collect();
-            lib.set_node_tracks(id, &tracks)?;
+            if append {
+                lib.add_tracks_to_node(id, &tracks)?;
+            } else {
+                lib.set_node_tracks(id, &tracks)?;
+            }
         }
-        store_nodes(lib, Some(id), &n.children, ids, report)?;
+        store_nodes(lib, Some(id), &n.children, ids, append, report)?;
     }
     Ok(())
 }

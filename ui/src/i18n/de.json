@@ -336,5 +336,13 @@
   "covers.run": "Cover laden ({n} Tracks)",
   "covers.progress": "{done} / {total} · {found} Cover gefunden",
   "covers.done": "{found} Cover geladen · {had} hatten schon eins · {missing} ohne sicheren Treffer",
-  "covers.failed": "{n} Fehler (Netzwerk?)"
+  "covers.failed": "{n} Fehler (Netzwerk?)",
+  "settings.watch": "Überwachte Ordner",
+  "settings.watchHint": "Neue Audiodateien in diesen Ordnern werden beim Start und alle 15 Minuten importiert, solange OpenCrate läuft. Ihre Crates wachsen mit dem Ordner mit.",
+  "settings.watchAdd": "Ordner hinzufügen",
+  "settings.watchRemove": "Entfernen",
+  "settings.watchNow": "Jetzt prüfen",
+  "watch.added": "{n} neue Tracks aus den überwachten Ordnern importiert",
+  "watch.nothing": "Keine neuen Dateien in den überwachten Ordnern",
+  "watch.unavailable": "Nicht erreichbar: {dirs}"
 }
