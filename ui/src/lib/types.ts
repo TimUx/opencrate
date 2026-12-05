@@ -319,3 +319,9 @@ export interface RelocateProgress {
   done: number;
   total: number;
 }
+
+export interface AutoCueReport {
+  tracks: number;
+  cues_set: number;
+  not_analyzed: number;
+}

@@ -606,6 +606,49 @@ export function createMockBackend(): Backend {
       }
       return n;
     },
+    autoCues: async (ids, replace) => {
+      edit('auto_cues');
+      let set = 0;
+      let tracks = 0;
+      let notAnalyzed = 0;
+      for (const id of ids) {
+        const t = track(id);
+        if (!t.analyzed_at || !t.bpm || !t.duration_sec) {
+          notAnalyzed++;
+          continue;
+        }
+        tracks++;
+        const bar = (4 * 60) / t.bpm;
+        const found: [string, number, number][] = [
+          ['Intro', 0, 0x32be44],
+          ['Drop', 16 * bar, 0xe03c3c],
+          ['Breakdown', 48 * bar, 0x3c78e0],
+          ['Drop 2', 64 * bar, 0xe03c3c],
+          ['Outro', t.duration_sec - 16 * bar, 0xf2d21b],
+        ];
+        const cues = (db.cues.get(id) ?? []).filter((c) => !(replace && c.kind === 'hot_cue'));
+        const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((s) => !cues.some((c) => c.slot === s));
+        for (const [label, start, color] of found) {
+          if (start >= t.duration_sec || cues.some((c) => Math.abs(c.start_sec - start) < 0.5))
+            continue;
+          const slot = free.shift();
+          if (slot === undefined) break;
+          cues.push({
+            id: id * 100 + 50 + slot,
+            track_id: id,
+            kind: 'hot_cue',
+            slot,
+            start_sec: start,
+            length_sec: 0,
+            label,
+            color,
+          });
+          set++;
+        }
+        db.cues.set(id, cues);
+      }
+      return { tracks, cues_set: set, not_analyzed: notAnalyzed };
+    },
     missingRefresh: async () => {
       await sleep(300);
       return db.tracks.filter((t) => t.missing).length;

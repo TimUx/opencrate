@@ -204,6 +204,8 @@
       { label: t('table.edit'), action: () => (app.metaOpen = true) },
       { label: t('table.analyze', { n: ids.length }), action: () => analyze(ids, false) },
       { label: t('table.reanalyze'), action: () => analyze(ids, true) },
+      { label: t('table.autoCues', { n: ids.length }), action: () => app.autoCues(ids, false) },
+      { label: t('table.autoCuesReplace'), action: () => app.autoCues(ids, true) },
       {
         label: t('table.tags', { n: ids.length }),
         action: () => {

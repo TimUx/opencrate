@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use opencrate_core::Library;
 use opencrate_core::analysis::{self, AnalysisOptions, BackendChoice, StoreOptions};
+use opencrate_core::autocue::{self, AutoCueReport};
 use opencrate_core::compute::{self, DeviceInfo};
 use opencrate_core::db::{History, HistoryInfo};
 use opencrate_core::export::{self, ExportOptions, ExportSummary};
@@ -622,6 +623,22 @@ pub async fn tags_lookup<R: Runtime>(
 #[tauri::command]
 pub fn tags_apply(state: State<'_, AppState>, updates: Vec<TagUpdate>) -> CmdResult<usize> {
     state.edit("tags_apply", None, |lib| tagging::apply(lib, &updates))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Auto cues
+
+/// Sets hot cues at intro, drops, breakdowns and outro (one undo step). Existing pads stay unless
+/// `replace`.
+#[tauri::command]
+pub fn auto_cues(
+    state: State<'_, AppState>,
+    tracks: Vec<TrackId>,
+    replace: bool,
+) -> CmdResult<AutoCueReport> {
+    state.edit("auto_cues", None, |lib| {
+        autocue::apply(lib, &tracks, replace)
+    })
 }
 
 // ---------------------------------------------------------------------------------------------

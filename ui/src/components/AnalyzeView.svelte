@@ -57,6 +57,7 @@
         }),
       )) ?? null;
     running = false;
+    if (report && app.settings.autoCuesAfterAnalysis && ids.length) await app.autoCues(ids, false);
     await app.loadAll();
     if (app.current) await app.loadTrack(app.current.track.id);
   }
@@ -91,6 +92,13 @@
   </div>
   <label class="check"
     ><input type="checkbox" bind:checked={overwrite} />{t('analyze.overwrite')}</label
+  >
+  <label class="check"
+    ><input
+      type="checkbox"
+      bind:checked={app.settings.autoCuesAfterAnalysis}
+      onchange={() => app.saveSettings()}
+    />{t('analyze.autoCues')}</label
   >
   <p class="note">
     {t('analyze.settingsNote', {

@@ -9,6 +9,7 @@ import type {
   AnalysisReport,
   AnalyzeRequest,
   AppInfo,
+  AutoCueReport,
   BeatMarker,
   CopyProgress,
   Cue,
@@ -76,6 +77,8 @@ export interface Backend {
   tagsLookup(request: TagsRequest): Promise<TrackMatches[]>;
   tagsApply(updates: TagUpdate[]): Promise<number>;
   onTagsProgress(cb: (p: TagsProgress) => void): Promise<UnlistenFn>;
+  /** Hot cues at intro/drops/breakdowns/outro; free pads only unless `replace`. */
+  autoCues(tracks: TrackId[], replace: boolean): Promise<AutoCueReport>;
   /** Re-checks all files; returns the number of missing tracks. */
   missingRefresh(): Promise<number>;
   relocateSearch(folder: string, tracks: TrackId[]): Promise<Relocation[]>;
@@ -141,6 +144,7 @@ function createTauriBackend(): Backend {
     tagsLookup: (request) => call('tags_lookup', { request }),
     tagsApply: (updates) => call('tags_apply', { updates }),
     onTagsProgress: (cb) => listen<TagsProgress>('tags-progress', (e) => cb(e.payload)),
+    autoCues: (tracks, replace) => call('auto_cues', { tracks, replace }),
     missingRefresh: () => call('missing_refresh'),
     relocateSearch: (folder, tracks) => call('relocate_search', { folder, tracks }),
     relocateApply: (moves) => call('relocate_apply', { moves }),
@@ -178,6 +182,7 @@ const EDITS = [
   'analyzeTracks',
   'tagsApply',
   'relocateApply',
+  'autoCues',
 ] as const satisfies (keyof Backend)[];
 
 let editListener: (() => void) | null = null;

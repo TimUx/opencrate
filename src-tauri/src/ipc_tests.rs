@@ -286,6 +286,13 @@ fn analysis_and_waveform() {
         }
         other => panic!("expected raw bytes, got {other:?}"),
     }
+
+    // 12 s are too short for a structure: the track counts, no cues are added.
+    let report = h.call("auto_cues", json!({ "tracks": [id], "replace": false }));
+    assert_eq!(
+        (report["tracks"].clone(), report["cues_set"].clone()),
+        (json!(1), json!(0))
+    );
 }
 
 #[test]

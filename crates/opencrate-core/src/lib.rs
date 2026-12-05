@@ -6,6 +6,7 @@
 //! CLI are thin layers on top of this crate.
 
 pub mod analysis;
+pub mod autocue;
 pub mod beatgrid;
 pub mod compute;
 pub mod cover;

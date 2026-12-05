@@ -125,7 +125,7 @@ Planned on 2026-12-05, in this order. Items that need a database schema change a
 separately before they are built.
 
 - ✅ Relocate missing files: "Check all files" refreshes the missing flags; a folder search proposes new paths by name + size, name, size + type, or artist/title in the file name with the same duration (most similar folders first, alternatives selectable); applied as one undo step. Tools view, clickable "files missing" in the status bar, CLI `opencrate relocate <folder> [--apply]`
-- ⬜ Auto cues: hot cues at phrase boundaries (intro, breakdown, drop, outro) from beat grid and energy; never overwrite existing pads
+- ✅ Auto cues: from the stored grid and waveform (no decoding): 4-bar blocks, "full" when the bass reaches 55 % of the loudest block, runs under 8 bars merged; cues Intro (first downbeat), Drop/Drop 2… (bass comes in), Breakdown, Outro (bass leaves for good, else 16 bars before the end); coloured, on free pads only unless "replace"; never within 0.5 s of an own hot cue; one undo step. Context menu, optional after analysis, CLI `opencrate auto-cues`. Needs checking with real tracks
 - ⬜ Duplicates: find the same track twice (tags + duration, or identical files) and merge them into one (cues, rating, list entries)
 - ⬜ Edit several tracks at once in the metadata editor (genre, album, artist, year, rating, colour, comment)
 - ⬜ Automatic backups of the library before imports and other large changes; restore from the settings

@@ -64,6 +64,8 @@ export interface Settings {
   columns: ColumnId[];
   /** Widths (px) the user dragged; other columns use their default width. */
   columnWidths: Partial<Record<ColumnId, number>>;
+  /** Set auto cues (free pads only) after an analysis. */
+  autoCuesAfterAnalysis: boolean;
   /** The user's own AcoustID application key (acoustid.org/new-application); empty = none. */
   acoustidKey: string;
 }
@@ -79,6 +81,7 @@ function loadSettings(): Settings {
     columns: ['index', 'color', 'title', 'artist', 'bpm', 'key', 'duration', 'rating', 'status'],
     columnWidths: {},
     acoustidKey: '',
+    autoCuesAfterAnalysis: false,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -121,6 +124,15 @@ class AppState {
   busy = $state(false);
   /** Tracks handed to the analysis view from the table's context menu. */
   analyzeQueue = $state<{ ids: TrackId[]; overwrite: boolean } | null>(null);
+  /** Sets auto cues on `ids` and reports the result. */
+  async autoCues(ids: TrackId[], replace: boolean) {
+    const r = await this.guard(() => api.autoCues(ids, replace));
+    if (!r) return;
+    this.toast(t('autocue.done', { cues: r.cues_set, tracks: r.tracks, skipped: r.not_analyzed }));
+    if (this.current) await this.loadTrack(this.current.track.id);
+    await this.loadAll();
+  }
+
   /** Open section of the tools view. */
   toolsTab = $state<ToolsTab>('missing');
   /** Tracks handed to the tag view from the table's context menu. */

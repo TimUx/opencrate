@@ -53,6 +53,8 @@
   "table.edit": "Edit metadata",
   "table.analyze": "Analyse ({n})",
   "table.tags": "Complete tags online ({n})",
+  "table.autoCues": "Set auto cues ({n})",
+  "table.autoCuesReplace": "Set auto cues, replacing own hot cues",
   "table.reanalyze": "Re-analyse (overwrite)",
   "table.addTo": "Add to",
   "table.removeFromList": "Remove from this list",
@@ -165,6 +167,7 @@
   "analyze.scopeList": "Current list",
   "analyze.scopeQueue": "Selected ({n})",
   "analyze.overwrite": "Overwrite existing BPM, grid and key",
+  "analyze.autoCues": "Then set auto cues (intro, drop, breakdown, outro – free pads only)",
   "analyze.settingsNote": "Tempo range {min}–{max} BPM, compute: {backend} (change in Settings).",
   "analyze.run": "Analyse {n} tracks",
   "analyze.done": "Analysis finished",
@@ -258,6 +261,7 @@
   "undo.delete_tracks": "Remove tracks",
   "undo.tags_apply": "Complete tags",
   "undo.relocate": "Relocate files",
+  "undo.auto_cues": "Auto cues",
   "keys.undo": "Undo",
   "keys.redo": "Redo (also Ctrl + Y)",
   "tools.title": "Tools",
@@ -277,5 +281,6 @@
   "missing.reason.name_and_size": "name and size",
   "missing.reason.name": "same name",
   "missing.reason.size": "same size – check",
-  "missing.reason.tags": "title and length – check"
+  "missing.reason.tags": "title and length – check",
+  "autocue.done": "Auto cues: {cues} cues set on {tracks} tracks ({skipped} not analysed yet)"
 }

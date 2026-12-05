@@ -53,6 +53,8 @@
   "table.edit": "Metadaten bearbeiten",
   "table.analyze": "Analysieren ({n})",
   "table.tags": "Tags online ergänzen ({n})",
+  "table.autoCues": "Auto-Cues setzen ({n})",
+  "table.autoCuesReplace": "Auto-Cues setzen, eigene Hot-Cues ersetzen",
   "table.reanalyze": "Neu analysieren (überschreiben)",
   "table.addTo": "Hinzufügen zu",
   "table.removeFromList": "Aus dieser Liste entfernen",
@@ -165,6 +167,7 @@
   "analyze.scopeList": "Aktuelle Liste",
   "analyze.scopeQueue": "Ausgewählt ({n})",
   "analyze.overwrite": "Vorhandene BPM, Grids und Tonarten überschreiben",
+  "analyze.autoCues": "Danach Auto-Cues setzen (Intro, Drop, Breakdown, Outro – nur auf freie Pads)",
   "analyze.settingsNote": "Tempobereich {min}–{max} BPM, Berechnung: {backend} (änderbar in den Einstellungen).",
   "analyze.run": "{n} Tracks analysieren",
   "analyze.done": "Analyse abgeschlossen",
@@ -258,6 +261,7 @@
   "undo.delete_tracks": "Tracks entfernen",
   "undo.tags_apply": "Tags ergänzen",
   "undo.relocate": "Dateien neu zuordnen",
+  "undo.auto_cues": "Auto-Cues",
   "keys.undo": "Rückgängig",
   "keys.redo": "Wiederholen (auch Strg + Y)",
   "tools.title": "Werkzeuge",
@@ -277,5 +281,6 @@
   "missing.reason.name_and_size": "Name und Größe",
   "missing.reason.name": "gleicher Name",
   "missing.reason.size": "gleiche Größe – prüfen",
-  "missing.reason.tags": "Titel und Länge – prüfen"
+  "missing.reason.tags": "Titel und Länge – prüfen",
+  "autocue.done": "Auto-Cues: {cues} Cues auf {tracks} Tracks gesetzt ({skipped} noch nicht analysiert)"
 }

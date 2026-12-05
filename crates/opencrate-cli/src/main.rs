@@ -168,6 +168,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Set hot cues at intro, drops, breakdowns and outro (analysed tracks; free pads only)
+    AutoCues {
+        /// Track ids (default: all analysed tracks)
+        ids: Vec<i64>,
+        /// Replace existing hot cues instead of using free pads only
+        #[arg(long)]
+        replace: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Find moved or renamed audio files of missing tracks below a folder
     Relocate {
         /// Folder to search (sub-folders included)
@@ -414,6 +424,27 @@ fn main() -> Result<()> {
                 opts.m3u_relative = Some(false);
             }
             export_cmd(&lib, &opts, dry_run, json)?
+        }
+        Command::AutoCues { ids, replace, json } => {
+            let lib = Library::open(library_path(cli.library)?)?;
+            let ids = if ids.is_empty() {
+                lib.tracks()?
+                    .into_iter()
+                    .filter(|t| t.analyzed_at.is_some())
+                    .map(|t| t.id)
+                    .collect()
+            } else {
+                ids
+            };
+            let report = opencrate_core::autocue::apply(&lib, &ids, replace)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "Auto cues: {} cues on {} tracks ({} not analysed yet)",
+                    report.cues_set, report.tracks, report.not_analyzed
+                );
+            }
         }
         Command::Relocate {
             folder,
