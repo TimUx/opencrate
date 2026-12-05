@@ -734,6 +734,24 @@ export function createMockBackend(): Backend {
       }
       return out;
     },
+    tagsWritePlan: async (ids) =>
+      ids
+        .map((id) => track(id))
+        .filter((t) => !t.missing && t.id % 2 === 0)
+        .map((t) => ({
+          track_id: t.id,
+          path: t.path,
+          changes: [
+            { field: 'genre', old: '', new: t.genre },
+            ...(t.bpm ? [{ field: 'bpm', old: '', new: String(t.bpm) }] : []),
+          ],
+        })),
+    tagsWrite: async (ids) => {
+      await sleep(400);
+      const n = ids.filter((id) => !track(id).missing && id % 2 === 0).length;
+      backup('write_tags');
+      return { files_written: n, unchanged: ids.length - n, failed: [] };
+    },
     watchScan: async (folders) => {
       await sleep(200);
       return { folders: folders.length, tracks_added: 0, unavailable: [] };

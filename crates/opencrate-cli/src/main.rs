@@ -178,6 +178,17 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Write the library's metadata into the audio files (changes your original files!)
+    WriteTags {
+        /// Track ids
+        #[arg(required = true)]
+        ids: Vec<i64>,
+        /// Really write; without it the changes are only listed
+        #[arg(long)]
+        apply: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Import the audio files below these folders that are not in the library yet (run it from
     /// cron or a scheduled task to watch the folders)
     Watch {
@@ -505,6 +516,51 @@ fn main() -> Result<()> {
                 )?;
             }
             duplicates_cmd(&lib, merge, json)?;
+        }
+        Command::WriteTags { ids, apply, json } => {
+            let path = library_path(cli.library)?;
+            let lib = Library::open(&path)?;
+            let plan = opencrate_core::tagwrite::plan(&lib, &ids)?;
+            let report = if apply {
+                opencrate_core::backup::automatic(
+                    &lib,
+                    &opencrate_core::backup::dir_for(&path),
+                    "write_tags",
+                )?;
+                Some(opencrate_core::tagwrite::write(&lib, &ids)?)
+            } else {
+                None
+            };
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(
+                        &serde_json::json!({ "plan": plan, "report": report })
+                    )?
+                );
+            } else {
+                for f in &plan {
+                    println!("{}", f.path);
+                    for c in &f.changes {
+                        println!("    {:<8} {:?} → {:?}", c.field, c.old, c.new);
+                    }
+                }
+                match report {
+                    Some(r) => {
+                        for (id, e) in &r.failed {
+                            eprintln!("#{id}: {e}");
+                        }
+                        println!(
+                            "Written:   {} files ({} unchanged)",
+                            r.files_written, r.unchanged
+                        );
+                    }
+                    None => println!(
+                        "{} files would change – run again with --apply to write them",
+                        plan.len()
+                    ),
+                }
+            }
         }
         Command::Watch {
             folders,

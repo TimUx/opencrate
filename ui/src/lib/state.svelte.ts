@@ -3,7 +3,7 @@
 // backend access goes through `api`.
 import { api, onLibraryEdit } from './api';
 import { harmonicMatches, type KeyNotation } from './format';
-import { t } from './i18n.svelte';
+import { t, type MessageKey } from './i18n.svelte';
 import type {
   BeatMarker,
   BackendChoice,
@@ -154,6 +154,34 @@ class AppState {
     }
     if (manual && r.unavailable.length)
       this.toast(t('watch.unavailable', { dirs: r.unavailable.join(', ') }), 'error');
+  }
+
+  /** Writes the library's metadata into the audio files of `ids`, after showing what changes. */
+  async writeTags(ids: TrackId[]) {
+    const plan = await this.guard(() => api.tagsWritePlan(ids));
+    if (!plan) return;
+    if (!plan.length) {
+      this.toast(t('tagwrite.nothing'));
+      return;
+    }
+    // Local bookkeeping, never rendered.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
+    const counts = new Map<string, number>();
+    for (const f of plan)
+      for (const c of f.changes) counts.set(c.field, (counts.get(c.field) ?? 0) + 1);
+    const fields = [...counts]
+      .map(([f, n]) => `${t(`tagwrite.field.${f}` as MessageKey)} ${n}`)
+      .join(', ');
+    if (!confirm(t('tagwrite.confirm', { n: plan.length, fields }))) return;
+    const r = await this.guard(() => api.tagsWrite(plan.map((f) => f.track_id)));
+    if (!r) return;
+    this.toast(
+      t('tagwrite.done', { n: r.files_written }) +
+        (r.failed.length
+          ? ` · ${t('tagwrite.failed', { n: r.failed.length, first: r.failed[0][1] })}`
+          : ''),
+      r.failed.length ? 'error' : 'info',
+    );
   }
 
   /** Sets auto cues on `ids` and reports the result. */

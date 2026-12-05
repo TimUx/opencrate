@@ -37,10 +37,12 @@ The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players
 - **Other programs' libraries stay untouched.** On import OpenCrate only reads:
   - The Mixxx database is read from a temporary copy.
   - Traktor NML and Rekordbox XML are read directly, but never written.
-- **Audio files stay unchanged.** The exception is the Serato export, which writes cues into the
-  files:
-  - By default only into the copies on the stick.
-  - Into your originals only if you switch that on explicitly.
+- **Audio files stay unchanged.** Two exceptions, both only on explicit request:
+  - The Serato export writes cues only into the copies on the stick by default, into your originals
+    only if you switch that on.
+  - **Write tags into the files** (right-click on tracks) writes title, artist, album, genre,
+    comment, year, track number, BPM and key into the selected files – only after a confirmation
+    that shows what changes.
 - **Exports only overwrite OpenCrate's own exports.**
   - OpenCrate never touches a rekordbox, Engine or Serato folder that it did not create itself.
   - An earlier OpenCrate export is replaced. When audio files are copied, only new and changed files
@@ -53,7 +55,8 @@ The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players
   | macOS | `~/Library/Application Support/OpenCrate/library.sqlite` |
   | Windows | `%APPDATA%\OpenCrate\library.sqlite` |
 
-  To back up, copy this file while OpenCrate is closed. To use another library (e.g. a test
+  OpenCrate backs it up by itself (see [Backups](#backups)); to copy it by hand, close OpenCrate
+  first. To use another library (e.g. a test
   library), set the environment variable `OPENCRATE_LIBRARY`.
 
 ## 2. Installation and start
@@ -441,6 +444,20 @@ The check takes about as long as an analysis and changes nothing. **Create crate
 with issues into a new crate, so you can go through them at your own pace. Old recordings without
 highs look like upconverted files; if in doubt, check with a spectrogram.
 
+### Writing tags into the files
+
+The metadata you edit in OpenCrate is first stored in the library only. To let other programs
+(players, music managers, a DJ program without import) see the values, select the tracks and choose
+**Write tags into the files** from the right-click menu.
+
+- The confirmation shows how many files change and which fields.
+- Only fields that are set in the library and differ from the file are written. An empty field
+  leaves the file unchanged.
+- Everything else in the tag is kept, e.g. cover art and other programs' cue data. An ID3v2.3 tag
+  stays ID3v2.3. The key is written in classic notation (`Am`, `F#`).
+- Supported: MP3, AIFF, WAV, FLAC, M4A/AAC/ALAC.
+- The library is backed up first, **the audio files are not**. This cannot be undone with Ctrl+Z.
+
 ### Backups
 
 OpenCrate backs up the library by itself:
@@ -586,6 +603,7 @@ opencrate auto-cues                              # auto cues for all analysed tr
 opencrate backup                                 # make a backup; --restore <file> restores one
 opencrate quality                                # check the quality of all tracks; --file <file>
 opencrate covers                                 # download missing covers from the Cover Art Archive
+opencrate write-tags 12 13                       # show what would change in the files; --apply writes
 opencrate watch ~/Music/New                      # import new files (e.g. from cron)
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"

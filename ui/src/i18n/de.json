@@ -353,5 +353,20 @@
   "export.profileLoad": "Einstellungen laden",
   "export.profileRun": "Laden und sofort exportieren",
   "export.profileDelete": "Profil löschen",
-  "export.profileConfirmDelete": "Profil „{name}“ löschen?"
+  "export.profileConfirmDelete": "Profil „{name}“ löschen?",
+  "table.writeTags": "Tags in die Dateien schreiben ({n}) …",
+  "tagwrite.nothing": "Die Dateien enthalten schon dieselben Tags.",
+  "tagwrite.confirm": "{n} Audiodateien werden geändert ({fields}).\n\nDas überschreibt deine Originaldateien. Die Bibliothek wird vorher gesichert, die Audiodateien nicht. Leere Felder der Bibliothek lassen die Datei unverändert.\n\nFortfahren?",
+  "tagwrite.done": "Tags in {n} Dateien geschrieben",
+  "tagwrite.failed": "{n} fehlgeschlagen ({first})",
+  "tagwrite.field.title": "Titel",
+  "tagwrite.field.artist": "Artist",
+  "tagwrite.field.album": "Album",
+  "tagwrite.field.genre": "Genre",
+  "tagwrite.field.comment": "Kommentar",
+  "tagwrite.field.year": "Jahr",
+  "tagwrite.field.track_no": "Track-Nr.",
+  "tagwrite.field.bpm": "BPM",
+  "tagwrite.field.key": "Tonart",
+  "backup.reason.write_tags": "vor Tags schreiben"
 }

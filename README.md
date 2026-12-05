@@ -65,7 +65,7 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
 - **Safe by design:**
   - Other programs' libraries are only read; OpenCrate never writes to them.
   - Your audio files stay untouched. Serato's tags go into copies only, unless you explicitly allow
-    the originals.
+    the originals, and tags are written into your files only when you ask for it per selection.
   - Exports never overwrite folders that OpenCrate did not create itself.
 - **German and English** interface, keyboard shortcuts throughout, and a command-line tool with the
   same functions.

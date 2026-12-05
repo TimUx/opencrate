@@ -427,3 +427,21 @@ export interface ExportProfile {
   /** Exported lists; empty = whole library. */
   selection: NodeId[];
 }
+
+export interface FieldChange {
+  field: string;
+  old: string;
+  new: string;
+}
+
+export interface FileChanges {
+  track_id: TrackId;
+  path: string;
+  changes: FieldChange[];
+}
+
+export interface WriteReport {
+  files_written: number;
+  unchanged: number;
+  failed: [TrackId, string][];
+}

@@ -70,6 +70,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::analyze_tracks,
         commands::tags_lookup,
         commands::auto_cues,
+        commands::tags_write_plan,
+        commands::tags_write,
         commands::watch_scan,
         commands::covers_fetch,
         commands::quality_check,

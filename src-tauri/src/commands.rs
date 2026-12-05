@@ -26,6 +26,7 @@ use opencrate_core::quality::{self, QualityReport};
 use opencrate_core::relocate::{self, Move, Relocation};
 use opencrate_core::tagging::covers::CoverReport;
 use opencrate_core::tagging::{self, LookupOptions, TagUpdate, TrackMatches};
+use opencrate_core::tagwrite::{self, FileChanges, WriteReport};
 use opencrate_core::watch::{self, WatchReport};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -682,6 +683,39 @@ pub fn auto_cues(
     state.edit("auto_cues", None, |lib| {
         autocue::apply(lib, &tracks, replace)
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Writing tags into the files
+
+/// What writing the tags of `tracks` into their files would change; writes nothing.
+#[tauri::command]
+pub async fn tags_write_plan(
+    state: State<'_, AppState>,
+    tracks: Vec<TrackId>,
+) -> CmdResult<Vec<FileChanges>> {
+    let path = state.path.clone();
+    tauri::async_runtime::spawn_blocking(move || tagwrite::plan(&Library::open(&path)?, &tracks))
+        .await
+        .map_err(err)?
+        .map_err(err)
+}
+
+/// Writes the library's metadata into the audio files of `tracks` (after a library backup).
+#[tauri::command]
+pub async fn tags_write(
+    state: State<'_, AppState>,
+    tracks: Vec<TrackId>,
+) -> CmdResult<WriteReport> {
+    let _job = state.start_job()?;
+    state.backup(&state.lib(), "write_tags");
+    let path = state.path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        tagwrite::write(&Library::open(&path)?, &tracks)
+    })
+    .await;
+    state.end_job();
+    result.map_err(err)?.map_err(err)
 }
 
 // ---------------------------------------------------------------------------------------------

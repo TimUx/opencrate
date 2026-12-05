@@ -213,6 +213,7 @@
           app.view = 'tags';
         },
       },
+      { label: t('table.writeTags', { n: ids.length }), action: () => app.writeTags(ids) },
       { separator: true },
       ...lists.slice(0, 15).map((n) => ({
         label: `${t('table.addTo')} ${n.name}`,

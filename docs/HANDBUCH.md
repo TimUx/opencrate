@@ -34,9 +34,12 @@ CDJ/XDJ-Player, Engine-DJ-Player oder Serato schreiben.
 - **Fremde Bibliotheken bleiben unberührt.** Beim Import liest OpenCrate nur:
   - Die Mixxx-Datenbank liest es aus einer temporären Kopie.
   - Traktor-NML und Rekordbox-XML liest es direkt, schreibt aber nie hinein.
-- **Audiodateien bleiben unverändert.** Ausnahme: der Serato-Export schreibt Cues in die Dateien.
-  - Standardmäßig nur in die Kopien auf dem Stick.
-  - In deine Originale nur, wenn du das ausdrücklich einschaltest.
+- **Audiodateien bleiben unverändert.** Zwei Ausnahmen, beide nur auf ausdrücklichen Wunsch:
+  - Der Serato-Export schreibt Cues standardmäßig nur in die Kopien auf dem Stick, in deine
+    Originale nur, wenn du das einschaltest.
+  - **Tags in die Dateien schreiben** (Rechtsklick auf Tracks) überträgt Titel, Artist, Album,
+    Genre, Kommentar, Jahr, Track-Nr., BPM und Tonart in die markierten Dateien – erst nach einer
+    Rückfrage, die zeigt, was sich ändert.
 - **Exporte überschreiben nur eigene Exporte.**
   - Einen rekordbox-, Engine- oder Serato-Ordner, den OpenCrate nicht selbst angelegt hat, rührt
     es nicht an.
@@ -50,7 +53,8 @@ CDJ/XDJ-Player, Engine-DJ-Player oder Serato schreiben.
   | macOS | `~/Library/Application Support/OpenCrate/library.sqlite` |
   | Windows | `%APPDATA%\OpenCrate\library.sqlite` |
 
-  Zum Sichern kopierst du diese Datei, während OpenCrate geschlossen ist. Eine andere Bibliothek
+  OpenCrate sichert sie selbst (siehe [Backups](#backups)); von Hand kopierst du sie, während
+  OpenCrate geschlossen ist. Eine andere Bibliothek
   wählst du mit der Umgebungsvariable `OPENCRATE_LIBRARY`, z. B. für eine Test-Bibliothek.
 
 ## 2. Installation und Start
@@ -448,6 +452,21 @@ Die Prüfung dauert etwa so lange wie eine Analyse und verändert nichts. **Als 
 die auffälligen Tracks in eine neue Crate, damit du sie in Ruhe durchgehen kannst. Alte Aufnahmen
 ohne Höhen sehen aus wie hochkonvertierte Dateien; im Zweifel mit einem Spektrogramm gegenprüfen.
 
+### Tags in die Dateien schreiben
+
+Was du in OpenCrate an Metadaten pflegst, steht zunächst nur in der Bibliothek. Sollen andere
+Programme (Player, Musikverwaltung, ein DJ-Programm ohne Import) die Werte sehen, markierst du die
+Tracks und wählst im Rechtsklick-Menü **Tags in die Dateien schreiben**.
+
+- Die Rückfrage zeigt, wie viele Dateien sich ändern und welche Felder.
+- Geschrieben werden nur Felder, die in der Bibliothek gefüllt sind und von der Datei abweichen.
+  Ein leeres Feld lässt die Datei unverändert.
+- Alles andere im Tag bleibt erhalten, z. B. Cover und Cue-Daten anderer Programme. Ein
+  ID3v2.3-Tag bleibt ID3v2.3. Die Tonart wird klassisch geschrieben (`Am`, `F#`).
+- Unterstützt: MP3, AIFF, WAV, FLAC, M4A/AAC/ALAC.
+- Die Bibliothek wird vorher gesichert, **die Audiodateien nicht**. Das lässt sich nicht mit
+  Strg+Z rückgängig machen.
+
 ### Backups
 
 OpenCrate sichert die Bibliothek selbst:
@@ -593,6 +612,7 @@ opencrate auto-cues                              # Auto-Cues für alle analysier
 opencrate backup                                 # Backup anlegen; --restore <datei> stellt her
 opencrate quality                                # Qualität aller Tracks prüfen; --file <datei>
 opencrate covers                                 # fehlende Cover aus dem Cover Art Archive laden
+opencrate write-tags 12 13                       # zeigt, was sich in den Dateien ändert; --apply schreibt
 opencrate watch ~/Musik/Neu                      # neue Dateien importieren (z. B. per cron)
 opencrate export traktor --out /media/ich/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
