@@ -2,9 +2,23 @@ Free DJ library manager: import from Mixxx, Traktor, Rekordbox XML and M3U, mana
 
 > **Early release (0.x).** The export formats are covered by tests, but most have not yet been checked on real players or in the target programs. Please report problems as [issues](https://github.com/TimUx/opencrate/issues).
 
-## New in 0.2.0
+## New in 0.3.0
 
-- **Import a music folder** – no DJ program needed: audio files (MP3, FLAC, WAV, AIFF, M4A/AAC/ALAC, OGG) with their tags, BPM and key; the folder structure can become crates. Then analyse, set cues and export. CLI: `opencrate import folder <dir>`.
+**Preparing a set**
+- **Smart playlists** – rules (genre, BPM, key, rating, year, length, date added, colour, energy, other lists, analysed) with live count, sort order and limit. They update themselves and export like normal playlists.
+- **Energy 1–10** per track, estimated from the analysis (a rule of thumb – adjust it by hand). Column, editors, smart rules; CLI `opencrate energy`.
+- **Set planner** – *Next track* suggests what fits after the loaded track by key (Camelot), tempo and the energy direction you want (↗ ↔ ↘). CLI `opencrate next`.
+- **Auto cues** at intro, drops, breakdowns and outro.
+
+**Library tools**
+- **Complete tags online** from MusicBrainz and AcoustID (enter your own free AcoustID key in the settings), **covers** from the Cover Art Archive.
+- **Duplicates** – find and merge; **relocate** missing files; **quality check** for transcodes, clipping and broken files.
+- **Edit several tracks at once**, **watch folders** for new music, **export profiles**.
+- **Write tags into the audio files** – only on request, never automatically.
+- **Automatic backups** of the library with restore.
+- **Gig cues** – take cues and loops you set on the player back from a played rekordbox USB stick or Engine DJ drive.
+
+The database is upgraded automatically on first start (a backup is made first).
 
 ## Downloads
 
