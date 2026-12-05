@@ -487,3 +487,32 @@ fn every_schema_is_written_and_readable() {
             .contains("9.9.9")
     );
 }
+
+#[test]
+fn gig_cues_come_back_from_the_drive() {
+    use opencrate_core::gigcues;
+    let dir = tempfile::tempdir().unwrap();
+    let (lib, ids) = library(dir.path());
+    let drive = dir.path().join("drive");
+    fs::create_dir_all(&drive).unwrap();
+    let plan = export::plan(&lib, &options(&drive)).unwrap();
+    export::execute_with_library(&plan, Some(&lib), &mut |_| true).unwrap();
+    let db = drive.join("Engine Library/Database2/m.db");
+    let before = fs::read(&db).unwrap();
+
+    lib.set_cues(ids[0], &[Cue::hot_cue(0, 0.5)]).unwrap();
+    let report = gigcues::scan(&lib, &drive).unwrap();
+    assert_eq!(report.sources, ["engine"]);
+    assert_eq!((report.stick_tracks, report.matched), (2, 2));
+    assert_eq!(report.tracks.len(), 1);
+    let t = &report.tracks[0];
+    // The memory cue (on a pad in Engine) and the loop; the load cue is not on the drive.
+    assert_eq!(t.added.len(), 2, "{:?}", t.added);
+    let l = t.added.iter().find(|c| c.kind == CueKind::Loop).unwrap();
+    assert_eq!((l.slot, l.label.as_str()), (Some(3), "Roll"));
+    assert!((l.start_sec - 4.0).abs() < 0.001 && (l.length_sec - 1.935).abs() < 0.001);
+
+    gigcues::apply(&lib, &[(t.track_id, t.cues.clone())]).unwrap();
+    assert!(gigcues::scan(&lib, &drive).unwrap().tracks.is_empty());
+    assert_eq!(fs::read(&db).unwrap(), before, "the drive is only read");
+}

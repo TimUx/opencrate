@@ -296,3 +296,43 @@ fn exports_covers_from_tags_and_folders() {
     // Identical images share one artwork.
     assert_eq!(arts[0].1, arts[1].1);
 }
+
+#[test]
+fn gig_cues_come_back_from_the_stick() {
+    use opencrate_core::gigcues;
+    let dir = tempfile::tempdir().unwrap();
+    let lib = library(dir.path());
+    let stick = dir.path().join("stick");
+    fs::create_dir_all(&stick).unwrap();
+    let mut opts = ExportOptions::new(ExportFormat::RekordboxUsb, &stick);
+    opts.copy_files = Some(CopyLayout::Artist);
+    let plan = export::plan(&lib, &opts).unwrap();
+    export::execute_with_library(&plan, Some(&lib), &mut |_| true).unwrap();
+    let pdb = fs::read(stick.join("PIONEER/rekordbox/export.pdb")).unwrap();
+
+    // At home only the first cue was kept; the stick still has all four.
+    let mp3 = lib
+        .tracks()
+        .unwrap()
+        .into_iter()
+        .find(|t| t.title == "Loop mp3")
+        .unwrap();
+    lib.set_cues(mp3.id, &[Cue::hot_cue(0, 0.5)]).unwrap();
+
+    let report = gigcues::scan(&lib, &stick).unwrap();
+    assert_eq!(report.sources, ["rekordbox"]);
+    assert_eq!((report.stick_tracks, report.matched), (2, 2));
+    assert_eq!(report.tracks.len(), 1);
+    let t = &report.tracks[0];
+    assert_eq!(t.track_id, mp3.id);
+    assert_eq!(t.added.len(), 3, "{:?}", t.added);
+    assert!(t.added.iter().any(|c| c.label == "Break"));
+
+    gigcues::apply(&lib, &[(t.track_id, t.cues.clone())]).unwrap();
+    assert_eq!(lib.cues(mp3.id).unwrap().len(), 4);
+    assert!(gigcues::scan(&lib, &stick).unwrap().tracks.is_empty());
+    assert_eq!(
+        fs::read(stick.join("PIONEER/rekordbox/export.pdb")).unwrap(),
+        pdb
+    );
+}

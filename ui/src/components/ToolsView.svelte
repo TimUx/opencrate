@@ -4,12 +4,14 @@
   import { app, type ToolsTab } from '../lib/state.svelte';
   import Backups from './Backups.svelte';
   import Duplicates from './Duplicates.svelte';
+  import GigCues from './GigCues.svelte';
   import MissingFiles from './MissingFiles.svelte';
   import Quality from './Quality.svelte';
 
   const TABS: { id: ToolsTab; label: MessageKey }[] = [
     { id: 'missing', label: 'tools.missing' },
     { id: 'duplicates', label: 'tools.duplicates' },
+    { id: 'gigcues', label: 'tools.gigcues' },
     { id: 'quality', label: 'tools.quality' },
     { id: 'backups', label: 'tools.backups' },
   ];
@@ -28,6 +30,8 @@
     <MissingFiles />
   {:else if app.toolsTab === 'duplicates'}
     <Duplicates />
+  {:else if app.toolsTab === 'gigcues'}
+    <GigCues />
   {:else if app.toolsTab === 'quality'}
     <Quality />
   {:else if app.toolsTab === 'backups'}

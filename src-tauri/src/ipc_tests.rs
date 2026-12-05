@@ -606,3 +606,32 @@ fn watch_folders_import_new_files() {
     );
     assert_eq!(report["tracks_added"], 0);
 }
+
+#[test]
+fn gig_cues_are_one_undo_step() {
+    let h = harness();
+    import_fixtures(&h);
+    // A folder without an export is refused.
+    let empty = tempfile::tempdir().unwrap();
+    assert!(
+        h.raw(
+            "gig_cues_scan",
+            json!({ "root": empty.path().to_string_lossy() })
+        )
+        .is_err()
+    );
+
+    let id = h.call("list_tracks", json!({}))[0]["id"].clone();
+    let before = h.call("track_detail", json!({ "id": id }))["cues"].clone();
+    let cue = json!({ "id": 0, "track_id": 0, "kind": "hot_cue", "slot": 7, "start_sec": 1.5,
+                      "length_sec": 0.0, "label": "Gig", "color": null });
+    let n = h.call(
+        "gig_cues_apply",
+        json!({ "tracks": [{ "track_id": id, "cues": [cue] }] }),
+    );
+    assert_eq!(n, 1);
+    let cues = h.call("track_detail", json!({ "id": id }))["cues"].clone();
+    assert_eq!(cues[0]["label"], "Gig");
+    assert_eq!(h.call("undo", json!({}))["action"], "gig_cues");
+    assert_eq!(h.call("track_detail", json!({ "id": id }))["cues"], before);
+}

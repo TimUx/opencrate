@@ -415,6 +415,30 @@ Cues, analysiert, beste Wertung, höchste Bitrate. Mit dem Kreis davor wählst d
 - Die Herkunft aus anderen Programmen geht mit, damit ein neuer Import die Kopie nicht wieder anlegt.
 - Die Audiodateien selbst bleiben auf der Festplatte.
 
+### Gig-Cues zurückholen
+
+![Neue Cues von einem gespielten Stick](images/14-gig-cues.png)
+
+Beim Auflegen setzt oder verschiebt man Cues oft direkt am Player. Diese Cues stehen dann nur auf
+dem Stick. **Gig-Cues** holt sie zurück in die Bibliothek.
+
+1. Steck den gespielten Stick ein und klicke **Stick wählen …**. Wähle das oberste Verzeichnis des
+   Sticks. OpenCrate liest rekordbox-Exporte für CDJ/XDJ (`PIONEER/`) und Engine-DJ-Laufwerke
+   (`Engine Library/`), egal mit welchem Programm sie geschrieben wurden.
+2. OpenCrate sucht zu jedem Track des Sticks den Track in der Bibliothek: zuerst über den
+   Dateinamen, sonst über Interpret und Titel. Die Länge muss auf drei Sekunden passen. Treffer
+   über den Titel sind markiert, kurz prüfen.
+3. Die Liste zeigt pro Track die neuen Cues (**+**) und die Cues, die ersetzt werden (**−**,
+   durchgestrichen).
+4. **… Cues übernehmen** speichert sie für die angehakten Tracks.
+
+Was dabei passiert:
+- Cues, die schon an derselben Stelle in der Bibliothek liegen, bleiben unverändert.
+- Liegt auf einem Pad am Stick ein anderer Cue als in der Bibliothek, gewinnt der vom Stick. Hat der
+  Player ihm keinen Namen oder keine Farbe gegeben, bleiben Name und Farbe des alten Cues.
+- Cues, die auf dem Stick fehlen, bleiben in der Bibliothek. Gelöscht wird nichts.
+- Der Stick wird nur gelesen, nie verändert. Vorher legt OpenCrate ein Backup der Bibliothek an.
+
 ### Auto-Cues
 
 Rechtsklick auf Tracks → **Auto-Cues setzen** legt Hot-Cues an die Stellen, an denen sich ein Track
@@ -608,6 +632,7 @@ opencrate tags                                   # Vorschläge für unvollständ
 opencrate tags --apply                           # … sichere Treffer (≥ 90 %) übernehmen
 opencrate relocate ~/Musik --apply               # fehlende Dateien wiederfinden
 opencrate duplicates                             # Duplikate anzeigen; --merge führt zusammen
+opencrate gig-cues /media/STICK                  # Cues vom gespielten Stick zeigen; --apply übernimmt
 opencrate auto-cues                              # Auto-Cues für alle analysierten Tracks
 opencrate backup                                 # Backup anlegen; --restore <datei> stellt her
 opencrate quality                                # Qualität aller Tracks prüfen; --file <datei>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `opencrate` command line interface.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -233,6 +233,16 @@ enum Command {
         /// Merge every group into its proposed track (the first one listed)
         #[arg(long)]
         merge: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Take back the cues set on the players from a played stick (rekordbox or Engine DJ export)
+    GigCues {
+        /// Root folder of the stick (mount point)
+        stick: PathBuf,
+        /// Store the cues; without it they are only listed
+        #[arg(long)]
+        apply: bool,
         #[arg(long)]
         json: bool,
     },
@@ -516,6 +526,11 @@ fn main() -> Result<()> {
                 )?;
             }
             duplicates_cmd(&lib, merge, json)?;
+        }
+        Command::GigCues { stick, apply, json } => {
+            let path = library_path(cli.library)?;
+            let lib = Library::open(&path)?;
+            gig_cues_cmd(&lib, &path, &stick, apply, json)?;
         }
         Command::WriteTags { ids, apply, json } => {
             let path = library_path(cli.library)?;
@@ -1063,6 +1078,67 @@ fn backup_cmd(path: &std::path::Path, restore: Option<PathBuf>, json: bool) -> R
         );
     }
     println!("Backup written: {}", made.path.display());
+    Ok(())
+}
+
+fn gig_cues_cmd(lib: &Library, path: &Path, stick: &Path, apply: bool, json: bool) -> Result<()> {
+    use opencrate_core::gigcues;
+    let report = gigcues::scan(lib, stick)?;
+    if apply && !report.tracks.is_empty() {
+        opencrate_core::backup::automatic(lib, &opencrate_core::backup::dir_for(path), "gig_cues")?;
+        let tracks: Vec<_> = report
+            .tracks
+            .iter()
+            .map(|t| (t.track_id, t.cues.clone()))
+            .collect();
+        gigcues::apply(lib, &tracks)?;
+    }
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return Ok(());
+    }
+    let fmt = |c: &opencrate_core::model::Cue| {
+        let pad = c
+            .slot
+            .map(|s| format!(" pad {}", s + 1))
+            .unwrap_or_default();
+        let name = if c.label.is_empty() {
+            String::new()
+        } else {
+            format!(" \"{}\"", c.label)
+        };
+        format!("{:?}{pad} at {:.3} s{name}", c.kind, c.start_sec)
+    };
+    for t in &report.tracks {
+        let title = lib.track(t.track_id)?.map(|x| x.path).unwrap_or_default();
+        println!("#{} {title}", t.track_id);
+        for c in &t.added {
+            println!("  + {}", fmt(c));
+        }
+        for c in &t.replaced {
+            println!("  - {}", fmt(c));
+        }
+    }
+    let cues: usize = report.tracks.iter().map(|t| t.added.len()).sum();
+    println!(
+        "Stick ({}): {} tracks, {} found in the library",
+        report.sources.join(" + "),
+        report.stick_tracks,
+        report.matched
+    );
+    println!(
+        "{} new cues on {} tracks{}",
+        cues,
+        report.tracks.len(),
+        if apply {
+            " – stored"
+        } else {
+            "; run with --apply to store them"
+        }
+    );
+    for p in &report.unmatched {
+        println!("  not in the library: {p}");
+    }
     Ok(())
 }
 

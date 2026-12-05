@@ -24,7 +24,7 @@ import type {
 } from './types';
 
 export type View = 'library' | 'import' | 'export' | 'analyze' | 'tags' | 'tools' | 'settings';
-export type ToolsTab = 'missing' | 'duplicates' | 'quality' | 'backups';
+export type ToolsTab = 'missing' | 'duplicates' | 'gigcues' | 'quality' | 'backups';
 
 export type ColumnId =
   | 'index'

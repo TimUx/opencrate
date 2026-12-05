@@ -51,6 +51,7 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
   optional GPU path. Auto cues mark intro, drops, breakdowns and outro on free pads.
 - **Clean up:** find moved or renamed files again, merge tracks that are in the library twice, spot
   fake-quality, clipping or broken files, and restore one of the automatic daily backups.
+- **Gig cues:** take the cues you set on CDJs/XDJs or Engine DJ players back from the played stick.
 - **Export:**
 
   | Target | What you get |
@@ -142,6 +143,7 @@ opencrate analyze --library-tracks           # analyse new library tracks (BPM l
 opencrate tags                               # suggest missing tags from MusicBrainz; --apply stores them
 opencrate relocate ~/Music --apply           # find missing files below a folder
 opencrate duplicates                         # list tracks that are in the library twice; --merge
+opencrate gig-cues /media/STICK              # cues set on the players during a gig; --apply takes them
 opencrate covers                             # download missing covers from the Cover Art Archive
 ```
 

@@ -12,7 +12,7 @@
 //! OpenCrate never writes into another application's library: the export is always a new file
 //! in `<out>/<export_dir>/`.
 
-mod anlz;
+pub(crate) mod anlz;
 mod copy;
 pub mod engine;
 pub mod m3u;

@@ -34,6 +34,8 @@ const TEXT = {
     findDup: "Duplikate suchen",
     quality: "Qualität",
     checkAll: "Alle Tracks prüfen",
+    gigcues: "Gig-Cues",
+    chooseStick: "Stick wählen",
   },
   en: {
     read: "Read file",
@@ -49,6 +51,8 @@ const TEXT = {
     findDup: "Find duplicates",
     quality: "Quality",
     checkAll: "Check all tracks",
+    gigcues: "Gig cues",
+    chooseStick: "Choose stick",
   },
 }[LANG];
 const NAMES = {
@@ -314,6 +318,17 @@ try {
     await sleep(300);
   }`);
   await shot("13-qualitaet");
+
+  // Tools: cues taken back from a played stick (demo data).
+  await fresh();
+  await run(`async () => {
+    await click(byText('.sidebar nav .item', '${TEXT.tools}'), 400);
+    await click(byText('.view .tabs button', '${TEXT.gigcues}'), 300);
+    await click(byText('.view .actions button', '${TEXT.chooseStick}'), 200);
+    for (let i = 0; i < 100 && !$('.gig'); i++) await sleep(200);
+    await sleep(300);
+  }`);
+  await shot("14-gig-cues");
 
   ws.close();
 } finally {

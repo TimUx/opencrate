@@ -10,46 +10,47 @@ import type {
   AnalyzeRequest,
   AppInfo,
   AutoCueReport,
+  BackupInfo,
+  Backups,
   BeatMarker,
   CopyProgress,
+  CoverProgress,
+  CoverReport,
   Cue,
   DeviceInfo,
+  DuplicateGroup,
   ExportOptions,
   ExportPreview,
   ExportReport,
+  FileChanges,
   FolderLists,
+  GigCueReport,
   HistoryInfo,
   ImportFormat,
   ImportPreview,
   ImportReport,
   LibraryStats,
+  Merge,
   Move,
   Node,
   NodeId,
   NodeKind,
-  RelocateProgress,
-  DuplicateGroup,
-  FileChanges,
-  WriteReport,
-  WatchReport,
-  CoverProgress,
-  CoverReport,
   QualityProgress,
   QualityReport,
-  BackupInfo,
-  Backups,
-  TrackChange,
-  Merge,
+  RelocateProgress,
   Relocation,
   TagsProgress,
   TagsRequest,
   TagUpdate,
   Track,
+  TrackChange,
   TrackDetail,
   TrackId,
   TrackMatches,
   UndoResult,
+  WatchReport,
   WaveformData,
+  WriteReport,
 } from './types';
 
 export interface Backend {
@@ -107,6 +108,8 @@ export interface Backend {
   backupDelete(path: string): Promise<void>;
   duplicatesFind(): Promise<DuplicateGroup[]>;
   duplicatesMerge(merges: Merge[]): Promise<number>;
+  gigCuesScan(root: string): Promise<GigCueReport>;
+  gigCuesApply(tracks: { track_id: TrackId; cues: Cue[] }[]): Promise<number>;
   relocateSearch(folder: string, tracks: TrackId[]): Promise<Relocation[]>;
   relocateApply(moves: Move[]): Promise<number>;
   onRelocateProgress(cb: (p: RelocateProgress) => void): Promise<UnlistenFn>;
@@ -186,6 +189,8 @@ function createTauriBackend(): Backend {
     backupDelete: (path) => call('backup_delete', { path }),
     duplicatesFind: () => call('duplicates_find'),
     duplicatesMerge: (merges) => call('duplicates_merge', { merges }),
+    gigCuesScan: (root) => call('gig_cues_scan', { root }),
+    gigCuesApply: (tracks) => call('gig_cues_apply', { tracks }),
     relocateSearch: (folder, tracks) => call('relocate_search', { folder, tracks }),
     relocateApply: (moves) => call('relocate_apply', { moves }),
     onRelocateProgress: (cb) => listen<RelocateProgress>('relocate-progress', (e) => cb(e.payload)),
@@ -224,6 +229,7 @@ const EDITS = [
   'tagsApply',
   'relocateApply',
   'duplicatesMerge',
+  'gigCuesApply',
   'autoCues',
 ] as const satisfies (keyof Backend)[];
 

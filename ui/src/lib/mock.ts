@@ -5,19 +5,20 @@ import type { Backend } from './api';
 import type {
   AnalysisProgress,
   BackupInfo,
-  CoverProgress,
-  QualityIssue,
-  QualityProgress,
   BeatMarker,
   CopyProgress,
+  CoverProgress,
   Cue,
+  GigCueReport,
   Node,
   NodeId,
+  QualityIssue,
+  QualityProgress,
+  RelocateProgress,
+  Relocation,
   TagCandidate,
   TagField,
   TagsProgress,
-  RelocateProgress,
-  Relocation,
   Track,
   TrackId,
   TrackMatches,
@@ -875,6 +876,65 @@ export function createMockBackend(): Backend {
             g.every((t) => Math.abs((t.duration_sec ?? 0) - (g[0].duration_sec ?? 0)) <= 2),
         )
         .map((g) => ({ reason: 'same_tags' as const, tracks: g.sort(cmp).map((t) => t.id) }));
+    },
+    gigCuesScan: async (root) => {
+      await new Promise((r) => setTimeout(r, 400));
+      if (!root) throw new Error('no stick');
+      // Demo: the stick has an extra hot cue on a free pad and a moved first pad.
+      const played = db.tracks.filter((t) => !t.missing).slice(0, 6);
+      const tracks = played.flatMap((t) => {
+        const own = db.cues.get(t.id) ?? [];
+        const used = new Set(own.map((c) => c.slot));
+        const free = [0, 1, 2, 3, 4, 5, 6, 7].find((s) => !used.has(s));
+        if (free === undefined) return [];
+        const dur = t.duration_sec ?? 240;
+        const added: Cue[] = [
+          {
+            id: 0,
+            track_id: 0,
+            kind: 'hot_cue',
+            slot: free,
+            start_sec: Math.round(dur * 0.62 * 1000) / 1000,
+            length_sec: 0,
+            label: 'Gig',
+            color: 0xe62828,
+          },
+        ];
+        const first = own.find((c) => c.slot === 0);
+        const replaced = first && t.id % 2 === 0 ? [first] : [];
+        if (first && replaced.length)
+          added.push({ ...first, id: 0, start_sec: first.start_sec + 3.871 });
+        const cues = [...own.filter((c) => !replaced.includes(c)), ...added].sort(
+          (a, b) => a.start_sec - b.start_sec,
+        );
+        return [
+          {
+            track_id: t.id,
+            stick_path: `Contents/${t.artist}/${t.path.split('/').pop()}`,
+            matched_by: 'file_name' as const,
+            added,
+            replaced,
+            cues,
+          },
+        ];
+      });
+      return {
+        sources: ['rekordbox'],
+        stick_tracks: played.length + 2,
+        matched: played.length,
+        unmatched: ['Contents/Unknown/b2b_with_friend.mp3', 'Contents/Unknown/intro_edit.wav'],
+        tracks,
+      } satisfies GigCueReport;
+    },
+    gigCuesApply: async (tracks) => {
+      backup('gig_cues');
+      edit('gig_cues');
+      for (const t of tracks)
+        db.cues.set(
+          t.track_id,
+          t.cues.map((c) => ({ ...c, track_id: t.track_id, id: c.id || nextCue++ })),
+        );
+      return tracks.length;
     },
     duplicatesMerge: async (merges) => {
       backup('merge_duplicates');

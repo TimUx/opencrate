@@ -81,6 +81,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::backup_delete,
         commands::duplicates_find,
         commands::duplicates_merge,
+        commands::gig_cues_scan,
+        commands::gig_cues_apply,
         commands::missing_refresh,
         commands::relocate_search,
         commands::relocate_apply,

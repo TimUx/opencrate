@@ -408,6 +408,29 @@ rating, highest bitrate. Use the circle in front of another track to keep that o
 - The origin in other programs moves along, so a new import does not add the copy again.
 - The audio files themselves stay on disk.
 
+### Bring gig cues back
+
+![New cues from a played stick](images/en/14-gig-cues.png)
+
+At a gig you often set or move cues right on the player. Those cues then exist only on the stick.
+**Gig cues** brings them back into the library.
+
+1. Plug in the played stick and click **Choose stick …**. Choose the top folder of the stick.
+   OpenCrate reads rekordbox exports for CDJ/XDJ (`PIONEER/`) and Engine DJ drives
+   (`Engine Library/`), whichever program wrote them.
+2. OpenCrate looks for each track of the stick in the library: by file name first, else by artist
+   and title. The length must agree within three seconds. Matches by title are marked: check them.
+3. The list shows the new cues (**+**) and the cues that are replaced (**−**, struck through) per
+   track.
+4. **Take … cues** stores them for the ticked tracks.
+
+What happens:
+- Cues that are already at the same position in the library stay as they are.
+- Where a pad on the stick holds a different cue than in the library, the stick's cue wins. If the
+  player gave it no name or colour, the old cue's name and colour are kept.
+- Cues missing on the stick stay in the library. Nothing is deleted.
+- The stick is only read, never changed. OpenCrate backs up the library first.
+
 ### Auto cues
 
 Right-click tracks → **Set auto cues** places hot cues where the track changes:
@@ -599,6 +622,7 @@ opencrate tags                                   # suggestions for incomplete tr
 opencrate tags --apply                           # … store sure matches (≥ 90 %)
 opencrate relocate ~/Music --apply               # find missing files again
 opencrate duplicates                             # list duplicates; --merge merges them
+opencrate gig-cues /media/STICK                  # cues from a played stick; --apply takes them
 opencrate auto-cues                              # auto cues for all analysed tracks
 opencrate backup                                 # make a backup; --restore <file> restores one
 opencrate quality                                # check the quality of all tracks; --file <file>

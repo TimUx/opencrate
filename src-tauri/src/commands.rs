@@ -17,6 +17,7 @@ use opencrate_core::compute::{self, DeviceInfo};
 use opencrate_core::db::{History, HistoryInfo};
 use opencrate_core::duplicates::{self, DuplicateGroup, Merge};
 use opencrate_core::export::{self, ExportOptions, ExportSummary};
+use opencrate_core::gigcues::{self, GigCueReport};
 use opencrate_core::import::{self, ImportOptions, ImportSummary, ImportedLibrary, Warning};
 use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::model::{
@@ -899,6 +900,36 @@ pub fn duplicates_merge(state: State<'_, AppState>, merges: Vec<Merge>) -> CmdRe
     state.edit("merge_duplicates", None, |lib| {
         duplicates::merge(lib, &merges)
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gig cues
+
+/// Reads the cues from a played stick (rekordbox or Engine DJ export) and compares them with the
+/// library. The stick is only read.
+#[tauri::command]
+pub async fn gig_cues_scan(state: State<'_, AppState>, root: String) -> CmdResult<GigCueReport> {
+    let path = state.path.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        gigcues::scan(&Library::open(&path)?, Path::new(&root))
+    })
+    .await
+    .map_err(err)?
+    .map_err(err)
+}
+
+#[derive(Debug, Deserialize)]
+pub struct GigCueApply {
+    pub track_id: TrackId,
+    pub cues: Vec<Cue>,
+}
+
+/// Sets the merged cues of the chosen tracks (undoable).
+#[tauri::command]
+pub fn gig_cues_apply(state: State<'_, AppState>, tracks: Vec<GigCueApply>) -> CmdResult<usize> {
+    let tracks: Vec<_> = tracks.into_iter().map(|t| (t.track_id, t.cues)).collect();
+    state.backup(&state.lib(), "gig_cues");
+    state.edit("gig_cues", None, |lib| gigcues::apply(lib, &tracks))
 }
 
 // ---------------------------------------------------------------------------------------------

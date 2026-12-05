@@ -339,6 +339,27 @@ export interface Merge {
   remove: TrackId[];
 }
 
+/** Cue changes from a played stick for one library track. */
+export interface GigCueTrack {
+  track_id: TrackId;
+  stick_path: string;
+  matched_by: 'file_name' | 'artist_title';
+  /** Stick cues the library does not have. */
+  added: Cue[];
+  /** Library cues that are replaced (their pad holds another cue on the stick). */
+  replaced: Cue[];
+  /** The track's cues after applying. */
+  cues: Cue[];
+}
+
+export interface GigCueReport {
+  sources: ('rekordbox' | 'engine')[];
+  stick_tracks: number;
+  matched: number;
+  unmatched: string[];
+  tracks: GigCueTrack[];
+}
+
 /** One field set to the same value on several tracks. */
 export type TrackChange =
   | { artist: string }

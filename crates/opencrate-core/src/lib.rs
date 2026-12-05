@@ -15,6 +15,7 @@ pub mod db;
 pub mod duplicates;
 pub mod error;
 pub mod export;
+pub mod gigcues;
 pub mod import;
 pub mod key;
 pub mod model;
