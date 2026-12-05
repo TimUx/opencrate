@@ -327,10 +327,12 @@ Gut zu wissen:
   AcoustID geschickt, sonst nichts.
 - BPM und Tonart kommen weiterhin aus der eigenen [Analyse](#9-analyse).
 - Promos, White Labels und Edits fehlen oft in MusicBrainz und werden dann nicht gefunden.
-- **AcoustID-Schlüssel:** Das Erkennen am Klang braucht einen kostenlosen Schlüssel von
-  [acoustid.org/new-application](https://acoustid.org/new-application). Er wird unter
-  **Einstellungen** eingetragen, falls die Release-Version keinen eingebauten hat. Ohne Schlüssel
-  findet OpenCrate nur Tracks, deren Interpret und Titel bekannt sind.
+- **AcoustID-Schlüssel:** Das Erkennen am Klang braucht einen eigenen, kostenlosen Schlüssel. Dazu
+  einmal unter [acoustid.org/new-application](https://acoustid.org/new-application) anmelden, eine
+  Anwendung (z. B. „OpenCrate“) anlegen und den angezeigten Schlüssel unter **Einstellungen →
+  AcoustID-Schlüssel** eintragen. Ohne Schlüssel findet OpenCrate nur Tracks, deren Interpret und
+  Titel bekannt sind. Auf der Kommandozeile: `--acoustid-key` oder die Umgebungsvariable
+  `OPENCRATE_ACOUSTID_KEY`.
 
 ## 9. Analyse
 

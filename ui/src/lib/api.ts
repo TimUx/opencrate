@@ -70,8 +70,6 @@ export interface Backend {
   exportRun(options: ExportOptions): Promise<ExportReport>;
   analyzeTracks(request: AnalyzeRequest): Promise<AnalysisReport>;
   cancelJob(): Promise<void>;
-  /** True when release builds carry an AcoustID key (no key needed in the settings). */
-  tagsBuiltinKey(): Promise<boolean>;
   tagsLookup(request: TagsRequest): Promise<TrackMatches[]>;
   tagsApply(updates: TagUpdate[]): Promise<number>;
   onTagsProgress(cb: (p: TagsProgress) => void): Promise<UnlistenFn>;
@@ -132,7 +130,6 @@ function createTauriBackend(): Backend {
     exportRun: (options) => call('export_run', { options }),
     analyzeTracks: (request) => call('analyze_tracks', { request }),
     cancelJob: () => call('cancel_job'),
-    tagsBuiltinKey: () => call('tags_builtin_key'),
     tagsLookup: (request) => call('tags_lookup', { request }),
     tagsApply: (updates) => call('tags_apply', { updates }),
     onTagsProgress: (cb) => listen<TagsProgress>('tags-progress', (e) => cb(e.payload)),

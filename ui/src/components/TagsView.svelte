@@ -23,7 +23,6 @@
   const queue = app.tagsQueue ?? [];
   let scope = $state<Scope>(queue.length ? 'queue' : 'incomplete');
   let fingerprint = $state(false);
-  let builtinKey = $state(false);
   let running = $state(false);
   let progress = $state<TagsProgress | null>(null);
   let results = $state<TrackMatches[] | null>(null);
@@ -47,11 +46,10 @@
         return queue;
     }
   });
-  const hasKey = $derived(builtinKey || app.settings.acoustidKey.trim() !== '');
+  const hasKey = $derived(app.settings.acoustidKey.trim() !== '');
 
   onMount(async () => {
     unlisten = await api.onTagsProgress((p) => (progress = p));
-    builtinKey = await api.tagsBuiltinKey().catch(() => false);
     app.tagsQueue = null;
   });
   onDestroy(() => unlisten?.());

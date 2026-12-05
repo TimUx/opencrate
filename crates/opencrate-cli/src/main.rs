@@ -161,7 +161,8 @@ enum Command {
         /// Recognise every track by its sound, not only those without artist/title
         #[arg(long)]
         fingerprint: bool,
-        /// AcoustID application key (default: OPENCRATE_ACOUSTID_KEY or the built-in one)
+        /// Your AcoustID application key (default: the OPENCRATE_ACOUSTID_KEY environment variable);
+        /// register one for free at https://acoustid.org/new-application
         #[arg(long)]
         acoustid_key: Option<String>,
         #[arg(long)]
@@ -415,7 +416,7 @@ fn main() -> Result<()> {
             json,
         } => {
             let opts = tagging::LookupOptions {
-                acoustid_key: acoustid_key.or_else(tagging::default_acoustid_key),
+                acoustid_key: acoustid_key.or_else(tagging::acoustid_key_from_env),
                 always_fingerprint: fingerprint,
                 max_candidates: 3,
             };

@@ -63,7 +63,7 @@ export interface Settings {
   columns: ColumnId[];
   /** Widths (px) the user dragged; other columns use their default width. */
   columnWidths: Partial<Record<ColumnId, number>>;
-  /** AcoustID application key (acoustid.org); empty = built-in key, if any. */
+  /** The user's own AcoustID application key (acoustid.org/new-application); empty = none. */
   acoustidKey: string;
 }
 

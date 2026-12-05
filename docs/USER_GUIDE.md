@@ -325,10 +325,11 @@ Good to know:
   nothing else.
 - BPM and key still come from OpenCrate's own [analysis](#9-analysis).
 - Promos, white labels and edits are often missing from MusicBrainz and are then not found.
-- **AcoustID key:** recognising tracks by their sound needs a free key from
-  [acoustid.org/new-application](https://acoustid.org/new-application). Enter it under **Settings**
-  if your release has no built-in one. Without a key OpenCrate only finds tracks whose artist and
-  title are known.
+- **AcoustID key:** recognising tracks by their sound needs your own free key. Sign in once at
+  [acoustid.org/new-application](https://acoustid.org/new-application), register an application
+  (e.g. "OpenCrate") and enter the key shown under **Settings → AcoustID key**. Without a key
+  OpenCrate only finds tracks whose artist and title are known. On the command line: `--acoustid-key`
+  or the `OPENCRATE_ACOUSTID_KEY` environment variable.
 
 ## 9. Analysis
 

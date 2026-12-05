@@ -539,7 +539,6 @@ export function createMockBackend(): Backend {
     cancelJob: async () => {
       cancelled = true;
     },
-    tagsBuiltinKey: async () => true,
     tagsLookup: async (req) => {
       cancelled = false;
       const out: TrackMatches[] = [];

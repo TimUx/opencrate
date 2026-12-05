@@ -29,14 +29,6 @@ Releases are built by [`.github/workflows/release.yml`](../.github/workflows/rel
 Test builds without a release: *Actions → Release → Run workflow*. The bundles are then available
 as workflow artifacts.
 
-## AcoustID key
-
-Recognising tracks by their sound ("Complete tags") needs an AcoustID application key. Register
-the application once at <https://acoustid.org/new-application> and store the key as the repository
-secret `OPENCRATE_ACOUSTID_KEY` (*Settings → Secrets and variables → Actions*). The release workflow
-builds it into the app and the CLI. Without the secret the builds work as well; users then enter
-their own key in the settings (or set `OPENCRATE_ACOUSTID_KEY`). MusicBrainz needs no key.
-
 ## Not done yet
 
 - **Code signing.** macOS (Developer ID + notarisation) and Windows (Authenticode) need

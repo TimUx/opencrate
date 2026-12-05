@@ -89,7 +89,7 @@ pub struct LookupProgress {
 
 #[derive(Debug, Clone, Default)]
 pub struct LookupOptions {
-    /// AcoustID application key; without it only tracks with artist/title can be found.
+    /// The user's AcoustID application key; without it only tracks with artist/title are found.
     pub acoustid_key: Option<String>,
     /// Use the fingerprint even when artist and title are known (slower, but finds the exact
     /// recording).
@@ -98,12 +98,11 @@ pub struct LookupOptions {
     pub max_candidates: usize,
 }
 
-/// The AcoustID key: `OPENCRATE_ACOUSTID_KEY` at run time, else the one built in (release builds
-/// get it from the CI secret of the same name), else none.
-pub fn default_acoustid_key() -> Option<String> {
+/// The user's AcoustID key from the `OPENCRATE_ACOUSTID_KEY` environment variable (CLI). There
+/// is no built-in key: every user registers their own at <https://acoustid.org/new-application>.
+pub fn acoustid_key_from_env() -> Option<String> {
     std::env::var("OPENCRATE_ACOUSTID_KEY")
         .ok()
-        .or_else(|| option_env!("OPENCRATE_ACOUSTID_KEY").map(str::to_string))
         .filter(|k| !k.trim().is_empty())
 }
 

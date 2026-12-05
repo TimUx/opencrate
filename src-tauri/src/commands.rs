@@ -586,15 +586,9 @@ pub async fn analyze_tracks<R: Runtime>(
 #[derive(Debug, Clone, Deserialize)]
 pub struct TagsRequest {
     tracks: Vec<TrackId>,
-    /// From the settings; empty means the built-in key (if any).
+    /// The user's own key from the settings; without it there is no fingerprint lookup.
     acoustid_key: Option<String>,
     always_fingerprint: bool,
-}
-
-/// Whether recognising tracks by their sound is possible without a key in the settings.
-#[tauri::command]
-pub fn tags_builtin_key() -> bool {
-    tagging::default_acoustid_key().is_some()
 }
 
 /// Looks the tracks up online (background job, `tags-progress` events, cancellable). Changes
@@ -610,10 +604,7 @@ pub async fn tags_lookup<R: Runtime>(
     let result = tauri::async_runtime::spawn_blocking(move || {
         let lib = Library::open(&path)?;
         let opts = LookupOptions {
-            acoustid_key: request
-                .acoustid_key
-                .filter(|k| !k.trim().is_empty())
-                .or_else(tagging::default_acoustid_key),
+            acoustid_key: request.acoustid_key.filter(|k| !k.trim().is_empty()),
             always_fingerprint: request.always_fingerprint,
             max_candidates: 3,
         };
