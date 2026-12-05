@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use opencrate_core::Library;
 use opencrate_core::analysis::{self, AnalysisOptions, BackendChoice, StoreOptions};
 use opencrate_core::autocue::{self, AutoCueReport};
+use opencrate_core::backup::{self, BackupInfo};
 use opencrate_core::compute::{self, DeviceInfo};
 use opencrate_core::db::{History, HistoryInfo};
 use opencrate_core::duplicates::{self, DuplicateGroup, Merge};
@@ -55,6 +56,24 @@ impl AppState {
             pending_import: Mutex::new(None),
             history: Mutex::new(History::new()),
         })
+    }
+
+    /// Automatic backup before a large change. A failure is logged, not fatal: the change itself
+    /// should not be blocked by a full disk in the backup folder.
+    fn backup(&self, lib: &Library, reason: &str) {
+        if let Err(e) = backup::automatic(lib, &backup::dir_for(&self.path), reason) {
+            tracing::warn!("automatic backup ({reason}) failed: {e}");
+        }
+    }
+
+    /// The daily backup, made at start-up.
+    pub fn daily_backup(&self) {
+        let lib = self.lib();
+        match backup::daily(&lib, &backup::dir_for(&self.path)) {
+            Ok(Some(b)) => tracing::info!(path = %b.path.display(), "daily backup"),
+            Ok(None) => {}
+            Err(e) => tracing::warn!("daily backup failed: {e}"),
+        }
     }
 
     fn lib(&self) -> MutexGuard<'_, Library> {
@@ -496,7 +515,10 @@ pub fn import_apply(
         into_folder: into_folder.filter(|s| !s.trim().is_empty()),
         replace_cues,
     };
-    let report = import::apply(&state.lib(), &imported, &opts).map_err(err);
+    let lib = state.lib();
+    state.backup(&lib, "import");
+    let report = import::apply(&lib, &imported, &opts).map_err(err);
+    drop(lib);
     state.clear_history();
     report
 }
@@ -565,6 +587,9 @@ pub async fn analyze_tracks<R: Runtime>(
     request: AnalyzeRequest,
 ) -> CmdResult<analysis::AnalysisReport> {
     let cancel = state.start_job()?;
+    if request.overwrite {
+        state.backup(&state.lib(), "analysis");
+    }
     let path = state.path.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let lib = Library::open(&path)?;
@@ -652,6 +677,65 @@ pub fn auto_cues(
     state.edit("auto_cues", None, |lib| {
         autocue::apply(lib, &tracks, replace)
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Backups
+
+#[derive(Serialize)]
+pub struct Backups {
+    dir: PathBuf,
+    backups: Vec<BackupInfo>,
+    keep_automatic: usize,
+}
+
+#[tauri::command]
+pub fn backup_list(state: State<'_, AppState>) -> CmdResult<Backups> {
+    let dir = backup::dir_for(&state.path);
+    Ok(Backups {
+        backups: backup::list(&dir).map_err(err)?,
+        dir,
+        keep_automatic: backup::KEEP_AUTOMATIC,
+    })
+}
+
+#[tauri::command]
+pub fn backup_create(state: State<'_, AppState>) -> CmdResult<BackupInfo> {
+    backup::create(&state.lib(), &backup::dir_for(&state.path), backup::MANUAL).map_err(err)
+}
+
+/// Replaces the library with a backup (after backing up the current state).
+#[tauri::command]
+pub fn backup_restore(state: State<'_, AppState>, path: PathBuf) -> CmdResult<()> {
+    let dir = backup::dir_for(&state.path);
+    // Only files from the backup folder.
+    if path.parent() != Some(dir.as_path()) {
+        return Err("not a file from the backup folder".into());
+    }
+    let job = state.start_job()?;
+    let mut lib = state.lib();
+    let result = (|| {
+        backup::automatic(&lib, &dir, "before_restore")?;
+        // Close the file connection while the file is replaced.
+        *lib = Library::open_in_memory()?;
+        let restored = backup::restore(&path, &state.path);
+        *lib = Library::open(&state.path)?;
+        restored
+    })();
+    *state.history() = History::new();
+    drop(lib);
+    drop(job);
+    state.end_job();
+    result.map_err(err)
+}
+
+/// Deletes one backup file.
+#[tauri::command]
+pub fn backup_delete(state: State<'_, AppState>, path: PathBuf) -> CmdResult<()> {
+    if path.parent() != Some(backup::dir_for(&state.path).as_path()) {
+        return Err("not a file from the backup folder".into());
+    }
+    std::fs::remove_file(path).map_err(err)
 }
 
 // ---------------------------------------------------------------------------------------------

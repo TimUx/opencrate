@@ -23,7 +23,7 @@ The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players
 7. [Track panel: playback, cues, loops, beat grid](#7-track-panel)
 8. [Metadata, covers and completing tags online](#8-metadata-and-covers)
 9. [Analysis: BPM, beat grid, key, waveform](#9-analysis)
-10. [Tools: missing files, duplicates, auto cues](#10-tools)
+10. [Tools: missing files, duplicates, auto cues, backups](#10-tools)
 11. [Undo and redo](#11-undo-and-redo)
 12. [Exporting to other DJ programs and players](#12-export)
 13. [Settings and keyboard shortcuts](#13-settings-and-keyboard-shortcuts)
@@ -418,6 +418,21 @@ Right-click tracks → **Set auto cues** places hot cues where the track changes
 - **Set auto cues, replacing own hot cues** first removes the track's own hot cues.
 - In the analysis view, **"Then set auto cues"** places them right after the analysis.
 
+### Backups
+
+OpenCrate backs up the library by itself:
+- once a day at start-up,
+- before every import,
+- before merging duplicates,
+- before an analysis with **"Overwrite existing BPM, grid and key"**.
+
+The ten newest automatic backups are kept; older ones are deleted. **Back up now** makes your own
+backup, which stays until you delete it.
+
+**Restore** resets the whole library to the state of the backup. The current state is backed up
+first, so you can go back. The backups are in the `backups` folder next to the library. They hold
+the library only, not your audio files.
+
 ## 11. Undo and redo
 
 ![Status bar with an undo message](images/en/06-undo.png)
@@ -538,6 +553,7 @@ opencrate tags --apply                           # … store sure matches (≥ 9
 opencrate relocate ~/Music --apply               # find missing files again
 opencrate duplicates                             # list duplicates; --merge merges them
 opencrate auto-cues                              # auto cues for all analysed tracks
+opencrate backup                                 # make a backup; --restore <file> restores one
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/me/STICK --copy-files --playlist "Friday Set"

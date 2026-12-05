@@ -4,6 +4,7 @@
 import type { Backend } from './api';
 import type {
   AnalysisProgress,
+  BackupInfo,
   BeatMarker,
   CopyProgress,
   Cue,
@@ -259,6 +260,27 @@ export function createMockBackend(): Backend {
     if (undoStack.length > 100) undoStack.shift();
     redoStack = [];
   };
+  // Backups: snapshots with a fake file name.
+  const backups: { info: BackupInfo; data: ReturnType<typeof buildLibrary> }[] = [];
+  const backupDir = '/home/dj/.local/share/OpenCrate/backups';
+  const backup = (reason: string, created = Math.floor(Date.now() / 1000)) => {
+    const stamp = new Date(created * 1000).toISOString().slice(0, 19).replace('T', '_');
+    const info: BackupInfo = {
+      path: `${backupDir}/library-${stamp.replaceAll(':', '-')}-${reason}.sqlite`,
+      created,
+      size: 3_400_000 + db.tracks.length * 2100,
+      reason,
+    };
+    backups.unshift({ info, data: copy() });
+    return info;
+  };
+  {
+    const now = Math.floor(Date.now() / 1000);
+    backup('manual', now - 9 * 86400);
+    backup('import', now - 3 * 86400 - 5000);
+    backup('daily', now - 86400 - 300);
+    backup('daily', now - 600);
+  }
   const history = () => ({
     undo: undoStack.at(-1)?.action ?? null,
     redo: redoStack.at(-1)?.action ?? null,
@@ -704,6 +726,27 @@ export function createMockBackend(): Backend {
       }
       return out;
     },
+    backupList: async () => ({
+      dir: backupDir,
+      backups: backups.map((b) => b.info),
+      keep_automatic: 10,
+    }),
+    backupCreate: async () => {
+      await sleep(300);
+      return backup('manual');
+    },
+    backupRestore: async (path) => {
+      const b = backups.find((x) => x.info.path === path);
+      if (!b) throw new Error('backup not found');
+      backup('before_restore');
+      Object.assign(db, structuredClone(b.data));
+      undoStack.length = 0;
+      redoStack = [];
+    },
+    backupDelete: async (path) => {
+      const i = backups.findIndex((x) => x.info.path === path);
+      if (i >= 0) backups.splice(i, 1);
+    },
     duplicatesFind: async () => {
       const norm = (x: string) =>
         x
@@ -737,6 +780,7 @@ export function createMockBackend(): Backend {
         .map((g) => ({ reason: 'same_tags' as const, tracks: g.sort(cmp).map((t) => t.id) }));
     },
     duplicatesMerge: async (merges) => {
+      backup('merge_duplicates');
       edit('merge_duplicates');
       let removed = 0;
       for (const m of merges) {

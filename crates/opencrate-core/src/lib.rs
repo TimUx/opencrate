@@ -7,6 +7,7 @@
 
 pub mod analysis;
 pub mod autocue;
+pub mod backup;
 pub mod beatgrid;
 pub mod compute;
 pub mod cover;

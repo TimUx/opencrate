@@ -24,6 +24,7 @@ pub fn run() {
                 .unwrap_or_else(|| commands::library_path(app.handle()));
             let state = commands::AppState::open(path)?;
             tracing::info!(library = %state.path.display(), "library opened");
+            state.daily_backup();
             app.manage(state);
             Ok(())
         })
@@ -69,6 +70,10 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::analyze_tracks,
         commands::tags_lookup,
         commands::auto_cues,
+        commands::backup_list,
+        commands::backup_create,
+        commands::backup_restore,
+        commands::backup_delete,
         commands::duplicates_find,
         commands::duplicates_merge,
         commands::missing_refresh,

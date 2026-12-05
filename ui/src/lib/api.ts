@@ -29,6 +29,8 @@ import type {
   NodeKind,
   RelocateProgress,
   DuplicateGroup,
+  BackupInfo,
+  Backups,
   TrackChange,
   Merge,
   Relocation,
@@ -85,6 +87,10 @@ export interface Backend {
   autoCues(tracks: TrackId[], replace: boolean): Promise<AutoCueReport>;
   /** Re-checks all files; returns the number of missing tracks. */
   missingRefresh(): Promise<number>;
+  backupList(): Promise<Backups>;
+  backupCreate(): Promise<BackupInfo>;
+  backupRestore(path: string): Promise<void>;
+  backupDelete(path: string): Promise<void>;
   duplicatesFind(): Promise<DuplicateGroup[]>;
   duplicatesMerge(merges: Merge[]): Promise<number>;
   relocateSearch(folder: string, tracks: TrackId[]): Promise<Relocation[]>;
@@ -153,6 +159,10 @@ function createTauriBackend(): Backend {
     onTagsProgress: (cb) => listen<TagsProgress>('tags-progress', (e) => cb(e.payload)),
     autoCues: (tracks, replace) => call('auto_cues', { tracks, replace }),
     missingRefresh: () => call('missing_refresh'),
+    backupList: () => call('backup_list'),
+    backupCreate: () => call('backup_create'),
+    backupRestore: (path) => call('backup_restore', { path }),
+    backupDelete: (path) => call('backup_delete', { path }),
     duplicatesFind: () => call('duplicates_find'),
     duplicatesMerge: (merges) => call('duplicates_merge', { merges }),
     relocateSearch: (folder, tracks) => call('relocate_search', { folder, tracks }),

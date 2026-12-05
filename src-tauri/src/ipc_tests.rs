@@ -516,3 +516,55 @@ fn editing_several_tracks_is_one_undo_step() {
     assert_eq!(after[0]["genre"], tracks[0]["genre"]);
     assert_eq!(after[1]["rating"], tracks[1]["rating"]);
 }
+
+#[test]
+fn backups_and_restore() {
+    let h = harness();
+    import_fixtures(&h);
+    let list = h.call("backup_list", json!({}));
+    let automatic = list["backups"].as_array().unwrap().len();
+    assert_eq!(automatic, 1, "backup before the import");
+    assert_eq!(list["backups"][0]["reason"], "import");
+
+    let mine = h.call("backup_create", json!({}));
+    assert_eq!(mine["reason"], "manual");
+    let tracks = h.call("list_tracks", json!({}));
+    let ids: Vec<Value> = tracks
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["id"].clone())
+        .collect();
+    h.call("delete_tracks", json!({ "ids": ids }));
+    assert_eq!(
+        h.call("list_tracks", json!({})).as_array().unwrap().len(),
+        0
+    );
+
+    h.call("backup_restore", json!({ "path": mine["path"] }));
+    assert_eq!(
+        h.call("list_tracks", json!({})).as_array().unwrap().len(),
+        3
+    );
+    let undo = h.call("history_info", json!({}));
+    assert_eq!(undo["undo"], Value::Null);
+    let list = h.call("backup_list", json!({}));
+    assert!(
+        list["backups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["reason"] == "before_restore")
+    );
+
+    // Only files from the backup folder.
+    assert!(
+        h.raw("backup_restore", json!({ "path": "/etc/passwd" }))
+            .is_err()
+    );
+    assert!(
+        h.raw("backup_delete", json!({ "path": "/etc/passwd" }))
+            .is_err()
+    );
+    h.call("backup_delete", json!({ "path": mine["path"] }));
+}

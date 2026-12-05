@@ -178,6 +178,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Back up the library (backups folder next to it); `--restore` replaces it with a backup
+    Backup {
+        /// Backup file to restore (the current state is backed up first)
+        #[arg(long)]
+        restore: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Find tracks that are in the library twice (same song or same file) and merge them
     Duplicates {
         /// Merge every group into its proposed track (the first one listed)
@@ -455,8 +463,19 @@ fn main() -> Result<()> {
             }
         }
         Command::Duplicates { merge, json } => {
-            let lib = Library::open(library_path(cli.library)?)?;
+            let path = library_path(cli.library)?;
+            let lib = Library::open(&path)?;
+            if merge {
+                opencrate_core::backup::automatic(
+                    &lib,
+                    &opencrate_core::backup::dir_for(&path),
+                    "merge_duplicates",
+                )?;
+            }
             duplicates_cmd(&lib, merge, json)?;
+        }
+        Command::Backup { restore, json } => {
+            backup_cmd(&library_path(cli.library)?, restore, json)?;
         }
         Command::Relocate {
             folder,
@@ -601,7 +620,9 @@ fn import(
     let report = if dry_run {
         None
     } else {
-        let lib = Library::open(library_path(library)?)?;
+        let path = library_path(library)?;
+        let lib = Library::open(&path)?;
+        opencrate_core::backup::automatic(&lib, &opencrate_core::backup::dir_for(&path), "import")?;
         Some(import::apply(&lib, &imported, &opts)?)
     };
     if json {
@@ -791,6 +812,39 @@ fn analyze_library(
             report.failed.len()
         );
     }
+    Ok(())
+}
+
+fn backup_cmd(path: &std::path::Path, restore: Option<PathBuf>, json: bool) -> Result<()> {
+    use opencrate_core::backup;
+    let dir = backup::dir_for(path);
+    if let Some(file) = restore {
+        {
+            let lib = Library::open(path)?;
+            backup::automatic(&lib, &dir, "before_restore")?;
+        }
+        backup::restore(&file, path)?;
+        println!("Restored {} → {}", file.display(), path.display());
+        return Ok(());
+    }
+    let made = backup::create(&Library::open(path)?, &dir, backup::MANUAL)?;
+    let all = backup::list(&dir)?;
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({ "created": made, "backups": all }))?
+        );
+        return Ok(());
+    }
+    for b in &all {
+        println!(
+            "{:>10} KB  {:<18} {}",
+            b.size / 1024,
+            b.reason,
+            b.path.display()
+        );
+    }
+    println!("Backup written: {}", made.path.display());
     Ok(())
 }
 

@@ -348,3 +348,17 @@ export type TrackChange =
   | { year: number | null }
   | { rating: number }
   | { color: number | null };
+
+export interface BackupInfo {
+  path: string;
+  /** Unix seconds */
+  created: number;
+  size: number;
+  reason: string;
+}
+
+export interface Backups {
+  dir: string;
+  backups: BackupInfo[];
+  keep_automatic: number;
+}

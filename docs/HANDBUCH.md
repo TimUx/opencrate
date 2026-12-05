@@ -20,7 +20,7 @@ CDJ/XDJ-Player, Engine-DJ-Player oder Serato schreiben.
 7. [Track-Panel: Abspielen, Cues, Loops, Beatgrid](#7-track-panel)
 8. [Metadaten, Cover und Tags online ergänzen](#8-metadaten-und-cover)
 9. [Analyse: BPM, Beatgrid, Tonart, Wellenform](#9-analyse)
-10. [Werkzeuge: fehlende Dateien, Duplikate, Auto-Cues](#10-werkzeuge)
+10. [Werkzeuge: fehlende Dateien, Duplikate, Auto-Cues, Backups](#10-werkzeuge)
 11. [Rückgängig und Wiederholen](#11-rückgängig-und-wiederholen)
 12. [Export für andere DJ-Programme und Player](#12-export)
 13. [Einstellungen und Tastenkürzel](#13-einstellungen-und-tastenkürzel)
@@ -425,6 +425,21 @@ Rechtsklick auf Tracks → **Auto-Cues setzen** legt Hot-Cues an die Stellen, an
 - **Auto-Cues setzen, eigene Hot-Cues ersetzen** löscht vorher die eigenen Hot-Cues des Tracks.
 - In der Analyse-Ansicht setzt **„Danach Auto-Cues setzen“** sie gleich nach der Analyse.
 
+### Backups
+
+OpenCrate sichert die Bibliothek selbst:
+- einmal am Tag beim Start,
+- vor jedem Import,
+- vor dem Zusammenführen von Duplikaten,
+- vor einer Analyse mit **„Vorhandene BPM, Grids und Tonarten überschreiben“**.
+
+Die zehn neuesten automatischen Backups bleiben, ältere werden gelöscht. Mit **Jetzt sichern**
+legst du ein eigenes Backup an; das bleibt, bis du es löschst.
+
+**Wiederherstellen** setzt die ganze Bibliothek auf den Stand des Backups zurück. Der jetzige Stand
+wird vorher gesichert, du kannst also zurück. Die Backups liegen im Ordner `backups` neben der
+Bibliothek. Deine Audiodateien sind darin nicht enthalten, nur die Bibliothek.
+
 ## 11. Rückgängig und Wiederholen
 
 ![Statusleiste mit Rückgängig-Meldung](images/06-rueckgaengig.png)
@@ -545,6 +560,7 @@ opencrate tags --apply                           # … sichere Treffer (≥ 90 %
 opencrate relocate ~/Musik --apply               # fehlende Dateien wiederfinden
 opencrate duplicates                             # Duplikate anzeigen; --merge führt zusammen
 opencrate auto-cues                              # Auto-Cues für alle analysierten Tracks
+opencrate backup                                 # Backup anlegen; --restore <datei> stellt her
 opencrate export traktor --out /media/ich/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/ich/STICK --copy-files --playlist "Friday Set"
