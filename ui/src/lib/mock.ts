@@ -9,8 +9,12 @@ import type {
   Cue,
   Node,
   NodeId,
+  TagCandidate,
+  TagField,
+  TagsProgress,
   Track,
   TrackId,
+  TrackMatches,
   WaveformData,
 } from './types';
 
@@ -211,6 +215,16 @@ export function createMockBackend(): Backend {
   let nextNode = 100;
   let nextCue = 100_000;
   const analysisListeners = new Set<(p: AnalysisProgress) => void>();
+  const tagsListeners = new Set<(p: TagsProgress) => void>();
+  /** Like the core: suggest fields that are empty and would get a value. */
+  const fill = (t: Track, c: TagCandidate): TagField[] => {
+    const f: TagField[] = [];
+    if (!t.album && c.album) f.push('album');
+    if (!t.genre && c.genre) f.push('genre');
+    if (t.year === null && c.year !== null) f.push('year');
+    if (t.track_no === null && c.track_no !== null) f.push('track_no');
+    return f;
+  };
   const exportListeners = new Set<(p: CopyProgress) => void>();
   let cancelled = false;
 
@@ -524,6 +538,75 @@ export function createMockBackend(): Backend {
     },
     cancelJob: async () => {
       cancelled = true;
+    },
+    tagsBuiltinKey: async () => true,
+    tagsLookup: async (req) => {
+      cancelled = false;
+      const out: TrackMatches[] = [];
+      for (const [i, id] of req.tracks.entries()) {
+        if (cancelled) break;
+        const t = track(id);
+        tagsListeners.forEach((cb) =>
+          cb({ done: i, total: req.tracks.length, track_id: id, path: t.path }),
+        );
+        await sleep(120);
+        if (id % 7 === 0) {
+          out.push({ track_id: id, candidates: [], error: null });
+          continue;
+        }
+        const base: TagCandidate = {
+          recording_id: `demo-${id}`,
+          release_id: null,
+          release_group_id: null,
+          compilation: false,
+          title: t.title.replace(' (Extended Mix)', ''),
+          artist: t.artist,
+          album: t.album || `${t.title.split(' ')[0]} EP`,
+          year: t.year ?? 2019,
+          track_no: 1 + (id % 4),
+          genre: t.genre || 'House',
+          duration_sec: t.duration_sec,
+          score: id % 4 === 0 ? 0.72 : 0.96,
+          via: id % 3 === 0 ? 'fingerprint' : 'search',
+          fill: [],
+        };
+        const other: TagCandidate = {
+          ...base,
+          recording_id: `demo-${id}-b`,
+          album: 'Club Classics, Volume 3',
+          compilation: true,
+          year: (base.year ?? 2019) + 3,
+          track_no: 12,
+          score: base.score - 0.1,
+        };
+        const candidates = id % 4 === 0 ? [base, other] : [base];
+        for (const c of candidates) c.fill = fill(t, c);
+        out.push({ track_id: id, candidates, error: null });
+      }
+      tagsListeners.forEach((cb) =>
+        cb({ done: out.length, total: req.tracks.length, track_id: 0, path: '' }),
+      );
+      return out;
+    },
+    tagsApply: async (updates) => {
+      edit('tags_apply');
+      let n = 0;
+      for (const u of updates) {
+        const t = track(u.track_id);
+        const before = JSON.stringify(t);
+        if (u.title) t.title = u.title;
+        if (u.artist) t.artist = u.artist;
+        if (u.album) t.album = u.album;
+        if (u.genre) t.genre = u.genre;
+        if (u.year !== null) t.year = u.year;
+        if (u.track_no !== null) t.track_no = u.track_no;
+        if (JSON.stringify(t) !== before) n++;
+      }
+      return n;
+    },
+    onTagsProgress: async (cb) => {
+      tagsListeners.add(cb);
+      return () => tagsListeners.delete(cb);
     },
     onAnalysisProgress: async (cb) => {
       analysisListeners.add(cb);

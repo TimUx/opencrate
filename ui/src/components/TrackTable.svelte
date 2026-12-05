@@ -204,6 +204,13 @@
       { label: t('table.edit'), action: () => (app.metaOpen = true) },
       { label: t('table.analyze', { n: ids.length }), action: () => analyze(ids, false) },
       { label: t('table.reanalyze'), action: () => analyze(ids, true) },
+      {
+        label: t('table.tags', { n: ids.length }),
+        action: () => {
+          app.tagsQueue = ids;
+          app.view = 'tags';
+        },
+      },
       { separator: true },
       ...lists.slice(0, 15).map((n) => ({
         label: `${t('table.addTo')} ${n.name}`,

@@ -21,7 +21,7 @@ The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players
 5. [Finding tracks: search, filters, columns](#5-finding-tracks)
 6. [Playlists, crates and folders](#6-playlists-crates-and-folders)
 7. [Track panel: playback, cues, loops, beat grid](#7-track-panel)
-8. [Metadata and covers](#8-metadata-and-covers)
+8. [Metadata, covers and completing tags online](#8-metadata-and-covers)
 9. [Analysis: BPM, beat grid, key, waveform](#9-analysis)
 10. [Undo and redo](#10-undo-and-redo)
 11. [Exporting to other DJ programs and players](#11-export)
@@ -296,6 +296,40 @@ Below the fields are the file path, length, format and the date of analysis.
 - **On export:** the CDJ stick gets the covers automatically.
 - **Storage:** covers are only read, never stored in the library.
 
+### Completing tags online
+
+![Suggestions from MusicBrainz with a choice per field](images/en/11-tags.png)
+
+OpenCrate fetches missing details from [MusicBrainz](https://musicbrainz.org), the free music
+database. Tracks without usable tags (e.g. "track01.mp3") are recognised by their sound through
+[AcoustID](https://acoustid.org).
+
+1. Choose **Complete tags** in the sidebar, or **Complete tags online** in the table's context
+   menu.
+2. Pick the tracks: **Incomplete** (no artist, album, genre or year), **All**, the current list or
+   the selection.
+3. **Look up** queries the services. MusicBrainz allows one request per second, so 100 tracks take
+   a few minutes. **Cancel** works at any time.
+4. For every track found, OpenCrate shows the changes field by field: old value → new value.
+   - Only **empty fields** are preselected – plus title/artist when they were only taken from the
+     file name and the track was recognised by its sound.
+   - With several matches, pick the right one in the drop-down. Original releases come before
+     compilations and DJ mixes.
+   - For **uncertain matches** (below 80 %) nothing is preselected.
+5. **Apply changes** stores the ticked values in one step; **Ctrl+Z** reverts all of them.
+
+Good to know:
+- The values go **only into the OpenCrate library**, not into the audio files. Exports carry them
+  to the target programs.
+- The lookup sends artist and title, or an acoustic fingerprint, to MusicBrainz and AcoustID –
+  nothing else.
+- BPM and key still come from OpenCrate's own [analysis](#9-analysis).
+- Promos, white labels and edits are often missing from MusicBrainz and are then not found.
+- **AcoustID key:** recognising tracks by their sound needs a free key from
+  [acoustid.org/new-application](https://acoustid.org/new-application). Enter it under **Settings**
+  if your release has no built-in one. Without a key OpenCrate only finds tracks whose artist and
+  title are known.
+
 ## 9. Analysis
 
 ![Analysis view](images/en/09-analysis.png)
@@ -437,6 +471,8 @@ opencrate import mixxx
 opencrate import folder ~/Music/New              # music folder, one crate per folder
 opencrate import folder ~/Music/New --lists single   # … or one crate (none: tracks only)
 opencrate analyze --library-tracks               # analyse new tracks
+opencrate tags                                   # suggestions for incomplete tracks
+opencrate tags --apply                           # … store sure matches (≥ 90 %)
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/me/STICK --copy-files --playlist "Friday Set"

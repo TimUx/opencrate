@@ -66,6 +66,9 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::export_preview,
         commands::export_run,
         commands::analyze_tracks,
+        commands::tags_builtin_key,
+        commands::tags_lookup,
+        commands::tags_apply,
     ])
 }
 

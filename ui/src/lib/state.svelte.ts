@@ -20,7 +20,7 @@ import type {
   WaveformData,
 } from './types';
 
-export type View = 'library' | 'import' | 'export' | 'analyze' | 'settings';
+export type View = 'library' | 'import' | 'export' | 'analyze' | 'tags' | 'settings';
 
 export type ColumnId =
   | 'index'
@@ -63,6 +63,8 @@ export interface Settings {
   columns: ColumnId[];
   /** Widths (px) the user dragged; other columns use their default width. */
   columnWidths: Partial<Record<ColumnId, number>>;
+  /** AcoustID application key (acoustid.org); empty = built-in key, if any. */
+  acoustidKey: string;
 }
 
 const SETTINGS_KEY = 'opencrate.settings';
@@ -75,6 +77,7 @@ function loadSettings(): Settings {
     backend: 'auto',
     columns: ['index', 'color', 'title', 'artist', 'bpm', 'key', 'duration', 'rating', 'status'],
     columnWidths: {},
+    acoustidKey: '',
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -117,6 +120,8 @@ class AppState {
   busy = $state(false);
   /** Tracks handed to the analysis view from the table's context menu. */
   analyzeQueue = $state<{ ids: TrackId[]; overwrite: boolean } | null>(null);
+  /** Tracks handed to the tag view from the table's context menu. */
+  tagsQueue = $state<TrackId[] | null>(null);
   /** Preselected lists for the export view ("Export this playlist"). */
   exportSelection = $state<NodeId[]>([]);
   /** What undo/redo would revert next. */

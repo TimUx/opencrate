@@ -12,7 +12,7 @@ use opencrate_core::export::{self, CopyLayout, ExportOptions, PathMap};
 use opencrate_core::import::{self, ImportOptions, ImportedLibrary, Warning};
 use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::model::NodeId;
-use opencrate_core::{Library, compute};
+use opencrate_core::{Library, compute, tagging};
 
 #[derive(Parser)]
 #[command(
@@ -138,6 +138,32 @@ enum Command {
         /// Time each stage on CPU and GPU (files only)
         #[arg(long)]
         bench: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Complete missing tags from MusicBrainz; AcoustID recognises files without usable tags
+    Tags {
+        /// Track ids (default: tracks without artist, album, genre or year)
+        ids: Vec<i64>,
+        /// Look up audio files instead (results are printed, the library is not changed)
+        #[arg(long, conflicts_with_all = ["ids", "all", "apply"])]
+        file: Vec<PathBuf>,
+        /// Look up every track of the library
+        #[arg(long, conflicts_with = "ids")]
+        all: bool,
+        /// Store the suggested values: empty fields, and titles that were only guessed from the
+        /// file name. Without it the suggestions are only printed.
+        #[arg(long)]
+        apply: bool,
+        /// Minimum score (0–1) of a match for --apply
+        #[arg(long, default_value = "0.9")]
+        min_score: f64,
+        /// Recognise every track by its sound, not only those without artist/title
+        #[arg(long)]
+        fingerprint: bool,
+        /// AcoustID application key (default: OPENCRATE_ACOUSTID_KEY or the built-in one)
+        #[arg(long)]
+        acoustid_key: Option<String>,
         #[arg(long)]
         json: bool,
     },
@@ -377,6 +403,37 @@ fn main() -> Result<()> {
                 opts.m3u_relative = Some(false);
             }
             export_cmd(&lib, &opts, dry_run, json)?
+        }
+        Command::Tags {
+            ids,
+            file,
+            all,
+            apply,
+            min_score,
+            fingerprint,
+            acoustid_key,
+            json,
+        } => {
+            let opts = tagging::LookupOptions {
+                acoustid_key: acoustid_key.or_else(tagging::default_acoustid_key),
+                always_fingerprint: fingerprint,
+                max_candidates: 3,
+            };
+            if file.is_empty() {
+                let lib = Library::open(library_path(cli.library)?)?;
+                tags(&lib, ids, all, apply, min_score, &opts, json)?;
+            } else {
+                // Look the files up through a throw-away library.
+                let lib = Library::open_in_memory()?;
+                let mut ids = Vec::new();
+                for f in &file {
+                    let imported = import::folder::read(f, import::folder::FolderLists::None)?;
+                    for t in &imported.tracks {
+                        ids.push(lib.insert_track(&t.track)?);
+                    }
+                }
+                tags(&lib, ids, false, false, min_score, &opts, json)?;
+            }
         }
         Command::Analyze {
             files,
@@ -670,6 +727,117 @@ fn analyze_library(
             report.key_set,
             report.skipped_locked,
             report.failed.len()
+        );
+    }
+    Ok(())
+}
+
+fn tags(
+    lib: &Library,
+    ids: Vec<i64>,
+    all: bool,
+    apply: bool,
+    min_score: f64,
+    opts: &tagging::LookupOptions,
+    json: bool,
+) -> Result<()> {
+    let ids: Vec<i64> = if ids.is_empty() {
+        lib.tracks()?
+            .into_iter()
+            .filter(|t| {
+                all || t.artist.is_empty()
+                    || t.album.is_empty()
+                    || t.genre.is_empty()
+                    || t.year.is_none()
+            })
+            .map(|t| t.id)
+            .collect()
+    } else {
+        ids
+    };
+    if !json {
+        eprintln!(
+            "Looking up {} tracks on MusicBrainz{} (about one per second) …",
+            ids.len(),
+            if opts.acoustid_key.is_some() {
+                " and AcoustID"
+            } else {
+                ""
+            }
+        );
+    }
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let matches = tagging::lookup(lib, &ids, opts, &cancel, &mut |p| {
+        if !json && !p.path.is_empty() {
+            eprintln!("[{}/{}] {}", p.done + 1, p.total, p.path);
+        }
+    })?;
+
+    let mut updates = Vec::new();
+    for m in &matches {
+        if let Some(best) = m.candidates.first()
+            && best.score >= min_score
+            && !best.fill.is_empty()
+        {
+            updates.push(tagging::TagUpdate::from_candidate(
+                m.track_id, best, &best.fill,
+            ));
+        }
+    }
+    let changed = if apply {
+        tagging::apply(lib, &updates)?
+    } else {
+        0
+    };
+
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "matches": matches,
+                "applied": apply.then_some(changed),
+            }))?
+        );
+        return Ok(());
+    }
+    for m in &matches {
+        let Some(t) = lib.track(m.track_id)? else {
+            continue;
+        };
+        println!("#{} {}", t.id, t.path);
+        if let Some(e) = &m.error {
+            println!("    error: {e}");
+        } else if m.candidates.is_empty() {
+            println!("    no match");
+        }
+        for c in &m.candidates {
+            println!(
+                "    {:>3.0}% {:<11} {} – {} | {} | {} | #{} | {}   (fills: {})",
+                c.score * 100.0,
+                format!("{:?}", c.via).to_lowercase(),
+                c.artist,
+                c.title,
+                c.album,
+                c.year.map(|y| y.to_string()).unwrap_or_default(),
+                c.track_no.map(|n| n.to_string()).unwrap_or_default(),
+                c.genre,
+                c.fill
+                    .iter()
+                    .map(|f| format!("{f:?}").to_lowercase())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+    }
+    if apply {
+        println!(
+            "Updated:   {changed} tracks (matches of at least {:.0}%)",
+            min_score * 100.0
+        );
+    } else {
+        println!(
+            "{} tracks would be updated – run again with --apply to store the suggestions",
+            updates.len()
         );
     }
     Ok(())

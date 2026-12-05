@@ -413,3 +413,42 @@ fn folder_import() {
         4
     );
 }
+
+#[test]
+fn tags_apply_is_one_undo_step() {
+    let h = harness();
+    import_fixtures(&h);
+    let tracks = h.call("list_tracks", json!({}));
+    let (a, b) = (tracks[0]["id"].clone(), tracks[1]["id"].clone());
+    let before = (tracks[0]["album"].clone(), tracks[1]["genre"].clone());
+    let changed = h.call(
+        "tags_apply",
+        json!({ "updates": [
+            { "track_id": a, "recording_id": "rec-1", "title": null, "artist": null,
+              "album": "Found Album", "genre": null, "year": 1999, "track_no": null },
+            { "track_id": b, "recording_id": null, "title": null, "artist": null,
+              "album": null, "genre": "Found Genre", "year": null, "track_no": null }
+        ]}),
+    );
+    assert_eq!(changed, 2);
+    let detail = h.call("track_detail", json!({ "id": a }));
+    assert_eq!(detail["track"]["album"], "Found Album");
+    assert_eq!(detail["track"]["year"], 1999);
+
+    let undone = h.call("undo", json!({}));
+    assert_eq!(undone["action"], "tags_apply");
+    let tracks = h.call("list_tracks", json!({}));
+    let by_id = |id: &Value| {
+        tracks
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == *id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(
+        (by_id(&a)["album"].clone(), by_id(&b)["genre"].clone()),
+        before
+    );
+}

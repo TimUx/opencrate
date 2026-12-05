@@ -18,7 +18,7 @@ CDJ/XDJ-Player, Engine-DJ-Player oder Serato schreiben.
 5. [Tracks finden: Suche, Filter, Spalten](#5-tracks-finden)
 6. [Playlists, Crates und Ordner](#6-playlists-crates-und-ordner)
 7. [Track-Panel: Abspielen, Cues, Loops, Beatgrid](#7-track-panel)
-8. [Metadaten und Cover](#8-metadaten-und-cover)
+8. [Metadaten, Cover und Tags online ergänzen](#8-metadaten-und-cover)
 9. [Analyse: BPM, Beatgrid, Tonart, Wellenform](#9-analyse)
 10. [Rückgängig und Wiederholen](#10-rückgängig-und-wiederholen)
 11. [Export für andere DJ-Programme und Player](#11-export)
@@ -298,6 +298,40 @@ Unten stehen Dateipfad, Länge, Format und das Datum der Analyse.
 - **Beim Export:** Der CDJ-Stick bekommt die Cover automatisch mit.
 - **Speicherung:** Cover werden nur gelesen, nicht in der Bibliothek gespeichert.
 
+### Tags online ergänzen
+
+![Vorschläge aus MusicBrainz mit Auswahl pro Feld](images/11-tags.png)
+
+Fehlende Angaben holt OpenCrate aus [MusicBrainz](https://musicbrainz.org), der freien
+Musik-Datenbank. Tracks ohne brauchbare Tags (z. B. „track01.mp3“) erkennt
+[AcoustID](https://acoustid.org) an ihrem Klang.
+
+1. In der Seitenleiste **Tags ergänzen** wählen, oder im Kontextmenü der Tabelle
+   **Tags online ergänzen**.
+2. Die Tracks wählen: **Unvollständig** (ohne Interpret, Album, Genre oder Jahr), **Alle**, die
+   aktuelle Liste oder die Auswahl.
+3. **Nachschlagen** fragt die Dienste ab. MusicBrainz erlaubt eine Anfrage pro Sekunde; 100 Tracks
+   dauern daher einige Minuten. **Abbrechen** ist jederzeit möglich.
+4. Zu jedem gefundenen Track zeigt OpenCrate die Änderungen Feld für Feld: alter Wert → neuer Wert.
+   - Vorausgewählt sind nur **leere Felder** – und Titel/Interpret, wenn sie bloß aus dem Dateinamen
+     stammen und der Track am Klang erkannt wurde.
+   - Bei mehreren Treffern lässt sich der passende im Auswahlfeld wählen. Originale
+     Veröffentlichungen stehen vor Compilations und DJ-Mixen.
+   - Bei **unsicheren Treffern** (unter 80 %) ist nichts vorausgewählt.
+5. **Änderungen übernehmen** speichert die Häkchen in einem Schritt; **Strg+Z** nimmt alles zurück.
+
+Gut zu wissen:
+- Die Werte landen **nur in der OpenCrate-Bibliothek**, nicht in den Audio-Dateien. Beim Export
+  gehen sie mit in die Zielprogramme.
+- Für die Suche werden Interpret und Titel bzw. ein akustischer Fingerabdruck an MusicBrainz und
+  AcoustID geschickt, sonst nichts.
+- BPM und Tonart kommen weiterhin aus der eigenen [Analyse](#9-analyse).
+- Promos, White Labels und Edits fehlen oft in MusicBrainz und werden dann nicht gefunden.
+- **AcoustID-Schlüssel:** Das Erkennen am Klang braucht einen kostenlosen Schlüssel von
+  [acoustid.org/new-application](https://acoustid.org/new-application). Er wird unter
+  **Einstellungen** eingetragen, falls die Release-Version keinen eingebauten hat. Ohne Schlüssel
+  findet OpenCrate nur Tracks, deren Interpret und Titel bekannt sind.
+
 ## 9. Analyse
 
 ![Analyse-Ansicht](images/09-analyse.png)
@@ -439,6 +473,8 @@ opencrate import mixxx
 opencrate import folder ~/Musik/Neu              # Musikordner, eine Crate pro Ordner
 opencrate import folder ~/Musik/Neu --lists single   # … oder eine Crate (none: nur Tracks)
 opencrate analyze --library-tracks               # neue Tracks analysieren
+opencrate tags                                   # Vorschläge für unvollständige Tracks
+opencrate tags --apply                           # … sichere Treffer (≥ 90 %) übernehmen
 opencrate export traktor --out /media/ich/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/ich/STICK --copy-files --playlist "Friday Set"

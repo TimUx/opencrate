@@ -9,8 +9,10 @@
 
   let info = $state<AppInfo | null>(null);
   let devices = $state<DeviceInfo[]>([]);
+  let builtinKey = $state(false);
 
   onMount(async () => {
+    builtinKey = await api.tagsBuiltinKey().catch(() => false);
     info = (await app.guard(() => api.appInfo())) ?? null;
     devices = (await app.guard(() => api.computeDevices())) ?? [];
   });
@@ -98,6 +100,19 @@
         {/each}
       </div>
       <small class="dim">{t('settings.backendHint')}</small>
+    </label>
+    <label class="field">
+      <span>{t('settings.acoustid')}</span>
+      <input
+        bind:value={app.settings.acoustidKey}
+        onchange={update}
+        spellcheck="false"
+        autocomplete="off"
+      />
+      <small class="dim"
+        >{t('settings.acoustidHint')}
+        {#if builtinKey}{t('settings.acoustidBuiltin')}{/if}</small
+      >
     </label>
   </section>
 

@@ -39,6 +39,10 @@ flate2 = "1"
 # Same version and formats as rekordcrate's artwork feature (MIT/Apache-2.0).
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 rayon = "1"
+# Acoustic fingerprints for AcoustID (Chromaprint port, pure Rust). MIT.
+rusty-chromaprint = "0.3"
+# HTTP client for AcoustID / MusicBrainz lookups (rustls). MIT OR Apache-2.0.
+ureq = { version = "~3.5.2", default-features = false, features = ["rustls", "gzip"] }
 wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
 
 [workspace.lints.rust]

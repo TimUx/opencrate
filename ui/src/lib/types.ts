@@ -241,3 +241,58 @@ export interface UndoResult {
   action: string | null;
   history: HistoryInfo;
 }
+
+// ---- Tags from MusicBrainz / AcoustID
+
+export type TagField = 'title' | 'artist' | 'album' | 'genre' | 'year' | 'track_no';
+export type MatchKind = 'known' | 'fingerprint' | 'search';
+
+export interface TagCandidate {
+  recording_id: string;
+  release_id: string | null;
+  release_group_id: string | null;
+  compilation: boolean;
+  title: string;
+  artist: string;
+  album: string;
+  year: number | null;
+  track_no: number | null;
+  genre: string;
+  duration_sec: number | null;
+  /** 0…1 */
+  score: number;
+  via: MatchKind;
+  /** Fields suggested by default (empty ones, names guessed from the file name). */
+  fill: TagField[];
+}
+
+export interface TrackMatches {
+  track_id: TrackId;
+  candidates: TagCandidate[];
+  error: string | null;
+}
+
+export interface TagsRequest {
+  tracks: TrackId[];
+  acoustid_key: string | null;
+  always_fingerprint: boolean;
+}
+
+export interface TagsProgress {
+  done: number;
+  total: number;
+  track_id: TrackId;
+  path: string;
+}
+
+/** Accepted values for one track; null leaves a field unchanged. */
+export interface TagUpdate {
+  track_id: TrackId;
+  recording_id: string | null;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  genre: string | null;
+  year: number | null;
+  track_no: number | null;
+}

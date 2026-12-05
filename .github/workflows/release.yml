@@ -21,6 +21,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # AcoustID application key built into the app and CLI (optional; see docs/RELEASING.md).
+  OPENCRATE_ACOUSTID_KEY: ${{ secrets.OPENCRATE_ACOUSTID_KEY }}
   # Tauri CLI used by tauri-action (pinned; released > 2 weeks before it was chosen).
   TAURI_CLI_VERSION: 2.12.4
 

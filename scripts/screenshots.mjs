@@ -26,6 +26,8 @@ const TEXT = {
     drive: "Laufwerk",
     copy: "kopieren",
     analyze: "Analyse",
+    tags: "Tags ergänzen",
+    lookup: "nachschlagen",
     settings: "Einstellungen",
   },
   en: {
@@ -34,6 +36,8 @@ const TEXT = {
     drive: "Drive letter",
     copy: "Copy audio",
     analyze: "Analyse",
+    tags: "Complete tags",
+    lookup: "Look up",
     settings: "Settings",
   },
 }[LANG];
@@ -270,6 +274,16 @@ try {
     `async () => { await click(byText('.sidebar nav .item', '${TEXT.settings}'), 500); }`,
   );
   await shot("10-einstellungen");
+
+  // Tags from MusicBrainz: look up the incomplete tracks, show the suggestions.
+  await fresh();
+  await run(`async () => {
+    await click(byText('.sidebar nav .item', '${TEXT.tags}'), 400);
+    await click(byText('.actions .primary', '${TEXT.lookup}'), 200);
+    for (let i = 0; i < 100 && !$('.results'); i++) await sleep(300);
+    await sleep(300);
+  }`);
+  await shot("11-tags");
 
   ws.close();
 } finally {

@@ -25,9 +25,13 @@ import type {
   Node,
   NodeId,
   NodeKind,
+  TagsProgress,
+  TagsRequest,
+  TagUpdate,
   Track,
   TrackDetail,
   TrackId,
+  TrackMatches,
   UndoResult,
   WaveformData,
 } from './types';
@@ -66,6 +70,11 @@ export interface Backend {
   exportRun(options: ExportOptions): Promise<ExportReport>;
   analyzeTracks(request: AnalyzeRequest): Promise<AnalysisReport>;
   cancelJob(): Promise<void>;
+  /** True when release builds carry an AcoustID key (no key needed in the settings). */
+  tagsBuiltinKey(): Promise<boolean>;
+  tagsLookup(request: TagsRequest): Promise<TrackMatches[]>;
+  tagsApply(updates: TagUpdate[]): Promise<number>;
+  onTagsProgress(cb: (p: TagsProgress) => void): Promise<UnlistenFn>;
   onAnalysisProgress(cb: (p: AnalysisProgress) => void): Promise<UnlistenFn>;
   onExportProgress(cb: (p: CopyProgress) => void): Promise<UnlistenFn>;
   /** URL the `<audio>` element can play, or null. */
@@ -123,6 +132,10 @@ function createTauriBackend(): Backend {
     exportRun: (options) => call('export_run', { options }),
     analyzeTracks: (request) => call('analyze_tracks', { request }),
     cancelJob: () => call('cancel_job'),
+    tagsBuiltinKey: () => call('tags_builtin_key'),
+    tagsLookup: (request) => call('tags_lookup', { request }),
+    tagsApply: (updates) => call('tags_apply', { updates }),
+    onTagsProgress: (cb) => listen<TagsProgress>('tags-progress', (e) => cb(e.payload)),
     onAnalysisProgress: (cb) => listen<AnalysisProgress>('analysis-progress', (e) => cb(e.payload)),
     onExportProgress: (cb) => listen<CopyProgress>('export-progress', (e) => cb(e.payload)),
     audioUrl: (path) => convertFileSrc(path),
@@ -154,6 +167,7 @@ const EDITS = [
   'deleteTracks',
   'importApply',
   'analyzeTracks',
+  'tagsApply',
 ] as const satisfies (keyof Backend)[];
 
 let editListener: (() => void) | null = null;

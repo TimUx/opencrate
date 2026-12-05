@@ -19,6 +19,7 @@ use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::model::{
     BeatMarker, Cue, LibraryStats, Node, NodeId, NodeKind, Track, TrackId,
 };
+use opencrate_core::tagging::{self, LookupOptions, TagUpdate, TrackMatches};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
@@ -577,6 +578,58 @@ pub async fn analyze_tracks<R: Runtime>(
     // Analysis wrote through its own connection; older undo steps could conflict with it.
     state.clear_history();
     result.map_err(err)?.map_err(err)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tags from MusicBrainz / AcoustID
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct TagsRequest {
+    tracks: Vec<TrackId>,
+    /// From the settings; empty means the built-in key (if any).
+    acoustid_key: Option<String>,
+    always_fingerprint: bool,
+}
+
+/// Whether recognising tracks by their sound is possible without a key in the settings.
+#[tauri::command]
+pub fn tags_builtin_key() -> bool {
+    tagging::default_acoustid_key().is_some()
+}
+
+/// Looks the tracks up online (background job, `tags-progress` events, cancellable). Changes
+/// nothing; the user picks what to keep and calls `tags_apply`.
+#[tauri::command]
+pub async fn tags_lookup<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    request: TagsRequest,
+) -> CmdResult<Vec<TrackMatches>> {
+    let cancel = state.start_job()?;
+    let path = state.path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let lib = Library::open(&path)?;
+        let opts = LookupOptions {
+            acoustid_key: request
+                .acoustid_key
+                .filter(|k| !k.trim().is_empty())
+                .or_else(tagging::default_acoustid_key),
+            always_fingerprint: request.always_fingerprint,
+            max_candidates: 3,
+        };
+        tagging::lookup(&lib, &request.tracks, &opts, &cancel, &mut |p| {
+            let _ = app.emit("tags-progress", p);
+        })
+    })
+    .await;
+    state.end_job();
+    result.map_err(err)?.map_err(err)
+}
+
+/// Stores the accepted tags (one undo step). Returns the number of changed tracks.
+#[tauri::command]
+pub fn tags_apply(state: State<'_, AppState>, updates: Vec<TagUpdate>) -> CmdResult<usize> {
+    state.edit("tags_apply", None, |lib| tagging::apply(lib, &updates))
 }
 
 /// Default library location (same as the CLI), falling back to the app data folder.

@@ -11,6 +11,7 @@
     { id: 'import', label: 'nav.import', icon: '⇣' },
     { id: 'export', label: 'nav.export', icon: '⇡' },
     { id: 'analyze', label: 'nav.analyze', icon: '∿' },
+    { id: 'tags', label: 'nav.tags', icon: '✎' },
     { id: 'settings', label: 'nav.settings', icon: '⚙' },
   ];
 

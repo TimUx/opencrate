@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import AnalyzeView from './components/AnalyzeView.svelte';
+  import TagsView from './components/TagsView.svelte';
   import ExportView from './components/ExportView.svelte';
   import ImportView from './components/ImportView.svelte';
   import MetaEditor from './components/MetaEditor.svelte';
@@ -97,6 +98,8 @@
       <ExportView />
     {:else if app.view === 'analyze'}
       <AnalyzeView />
+    {:else if app.view === 'tags'}
+      <TagsView />
     {:else}
       <SettingsView />
     {/if}
