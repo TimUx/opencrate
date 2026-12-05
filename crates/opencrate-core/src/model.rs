@@ -43,6 +43,9 @@ pub struct Track {
     pub key: Option<Key>,
     /// 0 (unrated) … 5 stars
     pub rating: u8,
+    /// Energy level 1 (calm) … 10 (peak); estimated by the analysis, editable.
+    #[serde(default)]
+    pub energy: Option<u8>,
     pub color: Option<Rgb>,
     pub date_added: i64,
     pub analyzed_at: Option<i64>,
@@ -61,6 +64,8 @@ pub enum TrackChange {
     Year(Option<i32>),
     /// 0 … 5
     Rating(u8),
+    /// 1 … 10, `None` = unknown.
+    Energy(Option<u8>),
     Color(Option<Rgb>),
 }
 
@@ -73,6 +78,7 @@ impl TrackChange {
             Self::Comment(v) => t.comment.clone_from(v),
             Self::Year(v) => t.year = *v,
             Self::Rating(v) => t.rating = (*v).min(5),
+            Self::Energy(v) => t.energy = v.map(|e| e.clamp(1, 10)),
             Self::Color(v) => t.color = *v,
         }
     }

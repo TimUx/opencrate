@@ -2,6 +2,7 @@
 // In-memory demo backend for running the UI in a plain browser (no Tauri). Generates a
 // deterministic library so the interface can be developed and tested without real data.
 import type { Backend } from './api';
+import { camelotNumber } from './format';
 import type {
   AnalysisProgress,
   BackupInfo,
@@ -10,7 +11,9 @@ import type {
   CopyProgress,
   CoverProgress,
   Cue,
+  EnergyReport,
   GigCueReport,
+  KeyMatch,
   Node,
   NodeId,
   QualityIssue,
@@ -18,6 +21,7 @@ import type {
   RelocateProgress,
   Relocation,
   SmartRules,
+  Suggestion,
   TagCandidate,
   TagField,
   TagsProgress,
@@ -102,6 +106,7 @@ function buildLibrary() {
       bpm_locked: r() > 0.9,
       key: analyzed ? Math.floor(r() * 24) : null,
       rating: Math.floor(r() * 6),
+      energy: analyzed ? Math.max(1, Math.min(10, Math.round((bpm - 95) / 5 + r() * 3))) : null,
       color: r() > 0.8 ? pick([0xe03c3c, 0x32be44, 0x3c78e0, 0xf2d21b]) : null,
       date_added: 1_700_000_000 + Math.floor(r() * 60_000_000),
       analyzed_at: analyzed ? 1_730_000_000 : null,
@@ -165,6 +170,7 @@ function buildLibrary() {
       bpm: null,
       key: null,
       rating: n === 2 ? 5 : 0,
+      energy: null,
       analyzed_at: null,
       missing: false,
     });
@@ -356,6 +362,8 @@ export function createMockBackend(): Backend {
           return (db.members.get(c.node) ?? []).includes(t.id) !== c.not;
         case 'analyzed':
           return (t.analyzed_at !== null) === c.value;
+        case 'energy':
+          return range(t.energy, c.min, c.max);
       }
     };
     const found = db.tracks.filter((t) =>
@@ -535,6 +543,7 @@ export function createMockBackend(): Backend {
         const t = track(id);
         for (const c of changes) Object.assign(t, c);
         t.rating = Math.min(5, t.rating);
+        if (t.energy !== null) t.energy = Math.max(1, Math.min(10, t.energy));
         return structuredClone(t);
       });
     },
@@ -771,6 +780,72 @@ export function createMockBackend(): Backend {
         if (JSON.stringify(t) !== before) n++;
       }
       return n;
+    },
+    energyEstimate: async (ids, overwrite) => {
+      edit('estimate_energy');
+      const report: EnergyReport = { set: 0, not_analyzed: 0, kept: 0 };
+      for (const id of ids) {
+        const t = track(id);
+        if (t.energy !== null && !overwrite) report.kept++;
+        else if (!t.analyzed_at || !t.bpm) report.not_analyzed++;
+        else {
+          t.energy = Math.max(1, Math.min(10, Math.round((t.bpm - 95) / 5 + (id % 3))));
+          report.set++;
+        }
+      }
+      return report;
+    },
+    planNext: async (from, options) => {
+      const cur = track(from);
+      const keyMatch = (a: number | null, b: number | null): KeyMatch => {
+        if (a === null || b === null) return 'unknown';
+        const same = a >= 12 === b >= 12;
+        const step = (((camelotNumber(b) - camelotNumber(a)) % 12) + 12) % 12;
+        if (same && step === 0) return 'same';
+        if (same && (step === 1 || step === 11)) return 'adjacent';
+        if (!same && step === 0) return 'relative';
+        if (same && step === 2) return 'boost';
+        return 'clash';
+      };
+      const keyScore: Record<KeyMatch, number> = {
+        same: 1,
+        adjacent: 0.9,
+        relative: 0.9,
+        boost: 0.5,
+        clash: 0,
+        unknown: 0.3,
+      };
+      const out: Suggestion[] = [];
+      for (const t of db.tracks) {
+        if (t.id === from || t.missing || options.exclude.includes(t.id)) continue;
+        const km = keyMatch(cur.key, t.key);
+        let diff: number | null = null;
+        if (cur.bpm && t.bpm) {
+          const base = cur.bpm;
+          diff = [t.bpm, t.bpm * 2, t.bpm / 2]
+            .map((b) => ((b - base) / base) * 100)
+            .reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
+          if (Math.abs(diff) > options.max_bpm_diff) continue;
+        }
+        const bpm = diff === null ? 0.3 : 1 - Math.abs(diff) / options.max_bpm_diff;
+        const ed = cur.energy !== null && t.energy !== null ? t.energy - cur.energy : null;
+        let energy = 0.5;
+        if (ed !== null) {
+          if (options.direction === 'hold') energy = [1, 0.7, 0.3][Math.min(2, Math.abs(ed))];
+          else {
+            const d = options.direction === 'up' ? ed : -ed;
+            energy = d === 1 || d === 2 ? 1 : d === 0 ? 0.6 : d === 3 ? 0.5 : d > 3 ? 0.2 : 0.1;
+          }
+        }
+        out.push({
+          track_id: t.id,
+          score: 0.45 * keyScore[km] + 0.3 * bpm + 0.25 * energy,
+          key_match: km,
+          bpm_diff: diff,
+          energy_diff: ed,
+        });
+      }
+      return out.sort((a, b) => b.score - a.score).slice(0, options.limit);
     },
     autoCues: async (ids, replace) => {
       edit('auto_cues');

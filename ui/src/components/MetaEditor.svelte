@@ -105,6 +105,19 @@
         {/each}
       </span>
     </div>
+    <label class="field">
+      {t('col.energy')}
+      <select
+        value={draft.energy ?? ''}
+        onchange={(e) =>
+          commit({
+            energy: e.currentTarget.value === '' ? null : Number(e.currentTarget.value),
+          })}
+      >
+        <option value="">–</option>
+        {#each [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as n (n)}<option value={n}>{n}</option>{/each}
+      </select>
+    </label>
     <div class="field">
       {t('col.color')}
       <span class="swatches">

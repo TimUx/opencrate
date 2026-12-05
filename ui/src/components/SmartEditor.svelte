@@ -22,6 +22,7 @@
     'color',
     'list',
     'analyzed',
+    'energy',
   ];
   const FIELDS: TextField[] = ['genre', 'artist', 'title', 'album', 'comment', 'path'];
   const OPS: TextOp[] = ['contains', 'not_contains', 'is', 'is_not'];
@@ -34,6 +35,7 @@
     'year',
     'date_added',
     'duration',
+    'energy',
   ];
   const KEYS = Array.from({ length: 24 }, (_, i) => i).sort((a, b) =>
     formatKey(a, 'camelot').localeCompare(formatKey(b, 'camelot'), undefined, { numeric: true }),
@@ -88,6 +90,8 @@
         return { type: 'list', node: lists[0]?.id ?? 0, not: false };
       case 'analyzed':
         return { type: 'analyzed', value: true };
+      case 'energy':
+        return { type: 'energy', min: 6, max: 10 };
     }
   }
 
@@ -164,7 +168,7 @@
               {#each OPS as o (o)}<option value={o}>{t(`smart.op.${o}`)}</option>{/each}
             </select>
             <input class="grow" bind:value={c.value} />
-          {:else if c.type === 'bpm' || c.type === 'year' || c.type === 'duration'}
+          {:else if c.type === 'bpm' || c.type === 'year' || c.type === 'duration' || c.type === 'energy'}
             <span class="dim">{t('smart.from')}</span>
             <input
               class="n"

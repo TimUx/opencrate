@@ -66,6 +66,19 @@
     {/each}
   </span>
 </div>
+<label class="field">
+  {t('col.energy')}
+  <select
+    value={common('energy') === undefined ? 'mixed' : (common('energy') ?? '')}
+    onchange={(e) =>
+      e.currentTarget.value !== 'mixed' &&
+      save({ energy: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })}
+  >
+    {#if common('energy') === undefined}<option value="mixed">{t('meta.mixed')}</option>{/if}
+    <option value="">–</option>
+    {#each [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as n (n)}<option value={n}>{n}</option>{/each}
+  </select>
+</label>
 <div class="field">
   {t('col.color')}
   <span class="swatches">

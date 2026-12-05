@@ -114,6 +114,11 @@ pub enum Condition {
     Analyzed {
         value: bool,
     },
+    /// Energy level 1–10.
+    Energy {
+        min: Option<u8>,
+        max: Option<u8>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,6 +133,7 @@ pub enum SortBy {
     Year,
     DateAdded,
     Duration,
+    Energy,
 }
 
 /// What a condition needs besides the track itself.
@@ -175,6 +181,7 @@ impl Condition {
                 cx.lists.get(node).is_some_and(|l| l.contains(&t.id)) != *not
             }
             Condition::Analyzed { value } => t.analyzed_at.is_some() == *value,
+            Condition::Energy { min, max } => range(t.energy, *min, *max),
         }
     }
 }
@@ -203,6 +210,7 @@ fn compare(a: &Track, b: &Track, by: SortBy) -> std::cmp::Ordering {
         SortBy::Year => num(a.year.map(f64::from), b.year.map(f64::from)),
         SortBy::DateAdded => a.date_added.cmp(&b.date_added),
         SortBy::Duration => num(a.duration_sec, b.duration_sec),
+        SortBy::Energy => num(a.energy.map(f64::from), b.energy.map(f64::from)),
     }
 }
 

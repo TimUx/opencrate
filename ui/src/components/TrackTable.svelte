@@ -34,6 +34,7 @@
     key: { label: 'col.key', width: '58px', align: 'center' },
     duration: { label: 'col.duration', width: '62px', align: 'right' },
     rating: { label: 'col.rating', width: '84px' },
+    energy: { label: 'col.energy', width: '58px', align: 'center' },
     year: { label: 'col.year', width: '52px', align: 'right' },
     date_added: { label: 'col.dateAdded', width: '92px' },
     status: { label: 'col.status', width: '40px', align: 'center' },
@@ -91,10 +92,12 @@
   const last = $derived(Math.min(rows.length, Math.ceil((scrollTop + height) / ROW_H) + OVERSCAN));
   const visible = $derived(rows.slice(first, last).map((r, i) => ({ ...r, index: first + i })));
   const selected = $derived(new Set(app.selection));
-  const inPlaylist = $derived(app.currentNode?.kind === 'playlist' && !app.currentNode.smart);
+  const inPlaylist = $derived(
+    !app.plan && app.currentNode?.kind === 'playlist' && !app.currentNode.smart,
+  );
   /** Tracks of the current list can be removed by hand (not in smart playlists). */
   const editableList = $derived(
-    !!app.currentNode && app.currentNode.kind !== 'folder' && !app.currentNode.smart,
+    !app.plan && !!app.currentNode && app.currentNode.kind !== 'folder' && !app.currentNode.smart,
   );
   const harmonicKeys = $derived(
     app.current?.track.key != null ? new Set(harmonicMatches(app.current.track.key)) : null,
@@ -212,6 +215,7 @@
       { label: t('table.reanalyze'), action: () => analyze(ids, true) },
       { label: t('table.autoCues', { n: ids.length }), action: () => app.autoCues(ids, false) },
       { label: t('table.autoCuesReplace'), action: () => app.autoCues(ids, true) },
+      { label: t('table.energy', { n: ids.length }), action: () => app.estimateEnergy(ids, true) },
       {
         label: t('table.tags', { n: ids.length }),
         action: () => {
@@ -297,6 +301,12 @@
   const date = (unix: number) => (unix ? new Date(unix * 1000).toISOString().slice(0, 10) : '');
   const num = (v: string) => (v.trim() === '' || isNaN(Number(v)) ? null : Number(v));
 
+  // The planner follows the loaded track.
+  $effect(() => {
+    const id = app.current?.track.id;
+    if (id !== undefined && app.plan) void app.planFollow(id);
+  });
+
   // Keep the view at the top when the list changes.
   $effect(() => {
     void app.selectedNode;
@@ -311,7 +321,13 @@
 
 <div class="toolbar">
   <div class="title">
-    <h1>{app.currentNode?.name ?? t('nav.library')}</h1>
+    <h1>
+      {#if app.plan}
+        {t('plan.title', { title: app.trackIndex.get(app.plan.from)?.title ?? '' })}
+      {:else}
+        {app.currentNode?.name ?? t('nav.library')}
+      {/if}
+    </h1>
     <span class="dim">{t('table.count', { n: rows.length, total: app.baseRows.length })}</span>
   </div>
   <input
@@ -351,6 +367,25 @@
   <button disabled={!app.current} onclick={matchCurrent} title={t('table.matchHint')}
     >{t('table.match')}</button
   >
+  {#if app.plan}
+    <span class="seg plan" title={t('plan.directionHint')}>
+      {#each [['up', '↗'], ['hold', '↔'], ['down', '↘']] as const as [d, arrow] (d)}
+        <button
+          class:on={app.plan.direction === d}
+          title={t(`plan.${d}`)}
+          onclick={() => {
+            app.plan!.direction = d;
+            void app.refreshPlan();
+          }}>{arrow}</button
+        >
+      {/each}
+    </span>
+    <button onclick={() => (app.plan = null)}>{t('plan.close')}</button>
+  {:else}
+    <button disabled={!app.current} onclick={() => app.startPlan()} title={t('plan.hint')}
+      >{t('plan.start')}</button
+    >
+  {/if}
   {#if filtered}
     <button class="link" onclick={clearFilters}>{t('table.clear')}</button>
   {/if}
@@ -461,6 +496,10 @@
                 {formatBpm(tr.bpm)}{#if tr.bpm_locked}<span class="lock" title={t('meta.bpmLocked')}
                     >🔒</span
                   >{/if}
+              {:else if c === 'energy'}
+                {#if tr.energy !== null}
+                  <span class="energy" style:--e={tr.energy}>{tr.energy}</span>
+                {/if}
               {:else if c === 'key'}
                 {#if tr.key !== null}
                   <span
@@ -516,6 +555,20 @@
 {/if}
 
 <style>
+  .energy {
+    display: inline-block;
+    min-width: 24px;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #000;
+    /* 1 = blue … 10 = red */
+    background: hsl(calc(220 - (var(--e) - 1) * 24) 75% 58%);
+  }
+  .plan button {
+    padding: 4px 9px;
+  }
   .toolbar {
     display: flex;
     align-items: center;

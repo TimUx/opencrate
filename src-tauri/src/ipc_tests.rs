@@ -697,3 +697,40 @@ fn smart_playlists_follow_edits_in_the_same_undo_step() {
     h.call("smart_detach", json!({ "id": id }));
     assert_eq!(h.call("smart_rules", json!({ "id": id })), Value::Null);
 }
+
+#[test]
+fn energy_and_planner() {
+    let h = harness();
+    import_fixtures(&h);
+    let tracks = h.call("list_tracks", json!({}));
+    let ids: Vec<Value> = tracks
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["id"].clone())
+        .collect();
+    // The fixtures are not analysed: nothing to estimate from.
+    let r = h.call(
+        "energy_estimate",
+        json!({ "tracks": ids, "overwrite": false }),
+    );
+    assert_eq!(r["not_analyzed"], ids.len());
+
+    let mut t = tracks[0].clone();
+    t["energy"] = json!(14); // clamped to 10
+    assert_eq!(h.call("update_track", json!({ "track": t }))["energy"], 10);
+
+    let list = h.call(
+        "plan_next",
+        json!({ "from": ids[0], "options": { "direction": "up", "exclude": [ids[1]] } }),
+    );
+    let list = list.as_array().unwrap();
+    assert!(
+        list.iter()
+            .all(|s| s["track_id"] != ids[0] && s["track_id"] != ids[1])
+    );
+    assert!(
+        list.windows(2)
+            .all(|w| w[0]["score"].as_f64() >= w[1]["score"].as_f64())
+    );
+}

@@ -248,6 +248,31 @@ beim Start. Tracks lassen sich nicht von Hand hinzufügen oder entfernen. Beim E
 einer normalen Playlist mit den Tracks von diesem Moment. **In normale Playlist umwandeln** behält
 die aktuellen Tracks und macht sie wieder von Hand bearbeitbar.
 
+### Energie und Set-Planer
+
+![Set-Planer: passende nächste Tracks mit Energie-Spalte](images/16-set-planer.png)
+
+**Energie** (Spalte „Energie“) ist eine Zahl von 1 (ruhig) bis 10 (Peak-Time).
+- Die Analyse schätzt sie aus der Wellenform und dem Tempo: Lautheit der Hauptteile, wie viel des
+  Tracks vollen Bass hat, Helligkeit und BPM. Das ist eine Faustregel, kein Urteil – passe die Zahl
+  im Metadaten-Editor an, wenn sie nicht stimmt.
+- Eigene Werte bleiben bei einer normalen Analyse erhalten. Rechtsklick → **Energie schätzen**
+  schätzt neu und überschreibt.
+- Energie gibt es auch als Regel und Sortierung in Smart-Playlists.
+
+Der **Set-Planer** schlägt vor, was nach dem geladenen Track passt:
+1. Track laden und in der Werkzeugleiste **Nächster Track** klicken.
+2. Die Tabelle zeigt die besten 50 Vorschläge, der beste zuerst. Bewertet werden Tonart
+   (gleich, ±1 auf dem Camelot-Rad oder parallel passen am besten), Tempo (höchstens 8 % Abstand,
+   halbes und doppeltes Tempo zählen) und die gewünschte Energie: **↗** steigern, **↔** halten,
+   **↘** senken.
+3. Lädst du einen Vorschlag, plant der Planer gleich den nächsten Schritt. Der vorige Track gilt
+   dann als gespielt und kommt nicht wieder.
+4. Ist beim Start eine Playlist offen, gelten ihre Tracks als gespielt. So füllst du ein Set:
+   Vorschlag auf die Playlist ziehen, laden, weiter.
+
+**Planer schließen** zeigt wieder die Liste.
+
 ## 7. Track-Panel
 
 ![Track-Panel](images/02-track-panel.png)
@@ -653,6 +678,8 @@ opencrate tags --apply                           # … sichere Treffer (≥ 90 %
 opencrate relocate ~/Musik --apply               # fehlende Dateien wiederfinden
 opencrate duplicates                             # Duplikate anzeigen; --merge führt zusammen
 opencrate gig-cues /media/STICK                  # Cues vom gespielten Stick zeigen; --apply übernimmt
+opencrate energy                                 # Energie (1–10) analysierter Tracks schätzen
+opencrate next 42 --energy up                    # was passt nach Track 42, mit mehr Energie
 opencrate auto-cues                              # Auto-Cues für alle analysierten Tracks
 opencrate backup                                 # Backup anlegen; --restore <datei> stellt her
 opencrate quality                                # Qualität aller Tracks prüfen; --file <datei>

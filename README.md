@@ -53,6 +53,8 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
   fake-quality, clipping or broken files, and restore one of the automatic daily backups.
 - **Smart playlists:** lists that fill themselves by rules (genre, BPM, key, rating, date added …)
   and are exported as normal playlists.
+- **Energy and set planner:** energy level 1–10 per track (estimated, editable) and suggestions
+  for the next track by key, tempo and the energy direction you want.
 - **Gig cues:** take the cues you set on CDJs/XDJs or Engine DJ players back from the played stick.
 - **Export:**
 
@@ -146,6 +148,8 @@ opencrate tags                               # suggest missing tags from MusicBr
 opencrate relocate ~/Music --apply           # find missing files below a folder
 opencrate duplicates                         # list tracks that are in the library twice; --merge
 opencrate gig-cues /media/STICK              # cues set on the players during a gig; --apply takes them
+opencrate energy                             # estimate the energy (1–10) of analysed tracks
+opencrate next 42 --energy up                # what fits after track 42, with more energy
 opencrate covers                             # download missing covers from the Cover Art Archive
 ```
 

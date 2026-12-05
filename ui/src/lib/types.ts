@@ -24,6 +24,8 @@ export interface Track {
   /** 0–11 major C…B, 12–23 minor c…b */
   key: number | null;
   rating: number;
+  /** 1 (calm) … 10 (peak), null = unknown. */
+  energy: number | null;
   /** 0xRRGGBB */
   color: number | null;
   date_added: number;
@@ -65,7 +67,7 @@ export interface Node {
 export type TextField = 'artist' | 'title' | 'album' | 'genre' | 'comment' | 'path';
 export type TextOp = 'contains' | 'not_contains' | 'is' | 'is_not';
 export type SortBy =
-  'artist' | 'title' | 'bpm' | 'key' | 'rating' | 'year' | 'date_added' | 'duration';
+  'artist' | 'title' | 'bpm' | 'key' | 'rating' | 'year' | 'date_added' | 'duration' | 'energy';
 
 /** One rule of a smart playlist. Ranges are inclusive, `null` = open. */
 export type Condition =
@@ -78,7 +80,8 @@ export type Condition =
   | { type: 'added'; days: number }
   | { type: 'color'; color: number | null }
   | { type: 'list'; node: NodeId; not: boolean }
-  | { type: 'analyzed'; value: boolean };
+  | { type: 'analyzed'; value: boolean }
+  | { type: 'energy'; min: number | null; max: number | null };
 
 export interface SmartRules {
   /** true: every condition must hold; false: at least one. */
@@ -349,6 +352,33 @@ export interface RelocateProgress {
   total: number;
 }
 
+export interface EnergyReport {
+  set: number;
+  not_analyzed: number;
+  kept: number;
+}
+
+export type Direction = 'up' | 'hold' | 'down';
+export type KeyMatch = 'same' | 'adjacent' | 'relative' | 'boost' | 'clash' | 'unknown';
+
+export interface PlanOptions {
+  direction: Direction;
+  /** Tracks already in the set. */
+  exclude: TrackId[];
+  limit: number;
+  /** Percent. */
+  max_bpm_diff: number;
+}
+
+export interface Suggestion {
+  track_id: TrackId;
+  /** 0…1 */
+  score: number;
+  key_match: KeyMatch;
+  bpm_diff: number | null;
+  energy_diff: number | null;
+}
+
 export interface AutoCueReport {
   tracks: number;
   cues_set: number;
@@ -397,6 +427,7 @@ export type TrackChange =
   | { comment: string }
   | { year: number | null }
   | { rating: number }
+  | { energy: number | null }
   | { color: number | null };
 
 export interface BackupInfo {

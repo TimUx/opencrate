@@ -305,6 +305,15 @@ fn store_result(
                 report.key_set += 1;
             }
         }
+        if store.overwrite || t.energy.is_none() {
+            if let Some(e) = a
+                .waveform
+                .as_ref()
+                .and_then(|w| crate::energy::estimate(w, t.bpm))
+            {
+                t.energy = Some(e);
+            }
+        }
         lib.update_track(&t)?;
         if let Some(w) = &a.waveform {
             lib.set_waveform(t.id, w)?;

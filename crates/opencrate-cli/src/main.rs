@@ -14,6 +14,13 @@ use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::model::NodeId;
 use opencrate_core::{Library, compute, relocate, tagging};
 
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum EnergyDirection {
+    Up,
+    Hold,
+    Down,
+}
+
 #[derive(Parser)]
 #[command(
     name = "opencrate",
@@ -233,6 +240,29 @@ enum Command {
         /// Merge every group into its proposed track (the first one listed)
         #[arg(long)]
         merge: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Set planner: tracks that fit after the given one (key, tempo, energy direction)
+    Next {
+        /// Library track id of the current track
+        id: i64,
+        /// Wanted energy direction
+        #[arg(long, value_enum, default_value = "hold")]
+        energy: EnergyDirection,
+        /// Number of suggestions
+        #[arg(long, default_value_t = 10)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Estimate the energy level (1–10) of analysed tracks from their stored analysis
+    Energy {
+        /// Track ids (default: all tracks)
+        ids: Vec<i64>,
+        /// Also replace energy values that are set (by an earlier estimate or by hand)
+        #[arg(long)]
+        overwrite: bool,
         #[arg(long)]
         json: bool,
     },
@@ -528,6 +558,59 @@ fn main() -> Result<()> {
                 )?;
             }
             duplicates_cmd(&lib, merge, json)?;
+        }
+        Command::Next {
+            id,
+            energy,
+            limit,
+            json,
+        } => {
+            use opencrate_core::planner::{self, Direction, PlanOptions};
+            let lib = Library::open(library_path(cli.library)?)?;
+            let opts = PlanOptions {
+                direction: match energy {
+                    EnergyDirection::Up => Direction::Up,
+                    EnergyDirection::Hold => Direction::Hold,
+                    EnergyDirection::Down => Direction::Down,
+                },
+                limit,
+                ..Default::default()
+            };
+            let list = planner::suggest(&lib, id, &opts)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&list)?);
+            } else {
+                for s in &list {
+                    let t = lib.track(s.track_id)?.unwrap_or_default();
+                    let bpm = s.bpm_diff.map_or("    ?".into(), |d| format!("{d:+5.1}%"));
+                    let e = s.energy_diff.map_or(" ?".into(), |d| format!("{d:+}"));
+                    println!(
+                        "{:>3.0}  #{:<6} {:<9} BPM {bpm}  energy {e:>3}  {} – {}",
+                        s.score * 100.0,
+                        s.track_id,
+                        format!("{:?}", s.key_match),
+                        t.artist,
+                        t.title
+                    );
+                }
+            }
+        }
+        Command::Energy {
+            ids,
+            overwrite,
+            json,
+        } => {
+            let lib = Library::open(library_path(cli.library)?)?;
+            let report = opencrate_core::energy::fill(&lib, &ids, overwrite)?;
+            opencrate_core::smart::refresh_all(&lib)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "Energy:    {} tracks set, {} kept, {} not analysed yet",
+                    report.set, report.kept, report.not_analyzed
+                );
+            }
         }
         Command::GigCues { stick, apply, json } => {
             let path = library_path(cli.library)?;

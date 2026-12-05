@@ -246,6 +246,30 @@ Tracks cannot be added or removed by hand. An export writes it as a normal playl
 of that moment. **Turn into a normal playlist** keeps the current tracks and makes them editable
 again.
 
+### Energy and set planner
+
+![Set planner: fitting next tracks with the energy column](images/en/16-set-planner.png)
+
+**Energy** (column "Energy") is a number from 1 (calm) to 10 (peak time).
+- The analysis estimates it from the waveform and the tempo: loudness of the main parts, how much of
+  the track has full bass, brightness and BPM. It is a rule of thumb, not a verdict – change the
+  number in the metadata editor if it is off.
+- Your own values are kept by a normal analysis. Right-click → **Estimate energy** estimates again
+  and overwrites.
+- Energy is also a rule and sort order in smart playlists.
+
+The **set planner** suggests what fits after the loaded track:
+1. Load a track and click **Next track** in the toolbar.
+2. The table shows the best 50 suggestions, best first. They are rated by key (same, ±1 on the
+   Camelot wheel or relative fit best), tempo (at most 8 % apart; half and double tempo count) and
+   the energy you want: **↗** raise, **↔** hold, **↘** lower.
+3. When you load a suggestion, the planner plans the next step right away. The previous track
+   counts as played and is not suggested again.
+4. If a playlist is open when you start, its tracks count as played. That is how you fill a set:
+   drag a suggestion onto the playlist, load it, go on.
+
+**Close planner** shows the list again.
+
 ## 7. Track panel
 
 ![Track panel](images/en/02-track-panel.png)
@@ -643,6 +667,8 @@ opencrate tags --apply                           # … store sure matches (≥ 9
 opencrate relocate ~/Music --apply               # find missing files again
 opencrate duplicates                             # list duplicates; --merge merges them
 opencrate gig-cues /media/STICK                  # cues from a played stick; --apply takes them
+opencrate energy                                 # estimate the energy (1–10) of analysed tracks
+opencrate next 42 --energy up                    # what fits after track 42, with more energy
 opencrate auto-cues                              # auto cues for all analysed tracks
 opencrate backup                                 # make a backup; --restore <file> restores one
 opencrate quality                                # check the quality of all tracks; --file <file>

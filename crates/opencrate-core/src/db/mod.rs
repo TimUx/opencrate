@@ -21,6 +21,7 @@ use crate::{Error, Result};
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_initial.sql"),
     include_str!("migrations/0002_smart_playlists.sql"),
+    include_str!("migrations/0003_energy.sql"),
 ];
 
 /// Schema version this build reads and writes.

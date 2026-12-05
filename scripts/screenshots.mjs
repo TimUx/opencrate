@@ -37,6 +37,7 @@ const TEXT = {
     gigcues: "Gig-Cues",
     chooseStick: "Stick wählen",
     editRules: "Regeln bearbeiten",
+    next: "Nächster Track",
   },
   en: {
     read: "Read file",
@@ -55,6 +56,7 @@ const TEXT = {
     gigcues: "Gig cues",
     chooseStick: "Choose stick",
     editRules: "Edit rules",
+    next: "Next track",
   },
 }[LANG];
 const NAMES = {
@@ -69,6 +71,7 @@ const NAMES = {
     "10-einstellungen": "10-settings",
     "12-duplikate": "12-duplicates",
     "13-qualitaet": "13-quality",
+    "16-set-planer": "16-set-planner",
   },
 }[LANG];
 if (!TEXT) throw new Error(`unknown language ${LANG}`);
@@ -195,7 +198,7 @@ try {
       localStorage.clear();
       localStorage.setItem('opencrate.locale', '${LANG}');
       localStorage.setItem('opencrate.settings', JSON.stringify({
-        columns: ['index', 'cover', 'color', 'title', 'artist', 'album', 'bpm', 'key', 'duration', 'rating', 'status'],
+        columns: ['index', 'cover', 'color', 'title', 'artist', 'album', 'bpm', 'key', 'energy', 'duration', 'rating', 'status'],
       }));
     }`);
     await send("Page.reload");
@@ -343,6 +346,18 @@ try {
     await click(byText('.menu button, [role=menuitem]', '${TEXT.editRules}'), 600);
   }`);
   await shot("15-smart-playlist");
+
+  // Set planner after an analysed track, energy going up.
+  await fresh();
+  await run(`async () => {
+    const rows = [...document.querySelectorAll('.table .row')];
+    const row = rows.find((r) => r.querySelector('.energy')) || rows[0];
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await sleep(600);
+    await click(byText('.toolbar button', '${TEXT.next}'), 600);
+    await click(document.querySelector('.toolbar .plan button'), 600);
+  }`);
+  await shot("16-set-planer");
 
   ws.close();
 } finally {

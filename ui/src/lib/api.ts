@@ -19,6 +19,7 @@ import type {
   Cue,
   DeviceInfo,
   DuplicateGroup,
+  EnergyReport,
   ExportOptions,
   ExportPreview,
   ExportReport,
@@ -35,11 +36,13 @@ import type {
   Node,
   NodeId,
   NodeKind,
+  PlanOptions,
   QualityProgress,
   QualityReport,
   RelocateProgress,
   Relocation,
   SmartRules,
+  Suggestion,
   TagsProgress,
   TagsRequest,
   TagUpdate,
@@ -99,6 +102,8 @@ export interface Backend {
   onTagsProgress(cb: (p: TagsProgress) => void): Promise<UnlistenFn>;
   /** Hot cues at intro/drops/breakdowns/outro; free pads only unless `replace`. */
   autoCues(tracks: TrackId[], replace: boolean): Promise<AutoCueReport>;
+  energyEstimate(tracks: TrackId[], overwrite: boolean): Promise<EnergyReport>;
+  planNext(from: TrackId, options: PlanOptions): Promise<Suggestion[]>;
   /** Re-checks all files; returns the number of missing tracks. */
   missingRefresh(): Promise<number>;
   tagsWritePlan(tracks: TrackId[]): Promise<FileChanges[]>;
@@ -186,6 +191,8 @@ function createTauriBackend(): Backend {
     tagsApply: (updates) => call('tags_apply', { updates }),
     onTagsProgress: (cb) => listen<TagsProgress>('tags-progress', (e) => cb(e.payload)),
     autoCues: (tracks, replace) => call('auto_cues', { tracks, replace }),
+    energyEstimate: (tracks, overwrite) => call('energy_estimate', { tracks, overwrite }),
+    planNext: (from, options) => call('plan_next', { from, options }),
     missingRefresh: () => call('missing_refresh'),
     tagsWritePlan: (tracks) => call('tags_write_plan', { tracks }),
     tagsWrite: (tracks) => call('tags_write', { tracks }),
@@ -245,6 +252,7 @@ const EDITS = [
   'duplicatesMerge',
   'gigCuesApply',
   'autoCues',
+  'energyEstimate',
 ] as const satisfies (keyof Backend)[];
 
 let editListener: (() => void) | null = null;

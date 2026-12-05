@@ -82,6 +82,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::duplicates_find,
         commands::duplicates_merge,
         commands::gig_cues_scan,
+        commands::energy_estimate,
+        commands::plan_next,
         commands::smart_rules,
         commands::smart_preview,
         commands::smart_create,

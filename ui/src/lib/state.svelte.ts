@@ -5,17 +5,19 @@ import { api, onLibraryEdit } from './api';
 import { harmonicMatches, type KeyNotation } from './format';
 import { t, type MessageKey } from './i18n.svelte';
 import type {
-  BeatMarker,
   BackendChoice,
+  BeatMarker,
   Cue,
+  Direction,
+  ExportProfile,
+  FolderLists,
   HistoryInfo,
   LibraryStats,
   Node,
   NodeId,
   NodeKind,
+  Suggestion,
   Track,
-  ExportProfile,
-  FolderLists,
   TrackChange,
   TrackDetail,
   TrackId,
@@ -38,6 +40,7 @@ export type ColumnId =
   | 'key'
   | 'duration'
   | 'rating'
+  | 'energy'
   | 'year'
   | 'date_added'
   | 'status';
@@ -54,6 +57,7 @@ export const ALL_COLUMNS: ColumnId[] = [
   'key',
   'duration',
   'rating',
+  'energy',
   'year',
   'date_added',
   'status',
@@ -85,7 +89,18 @@ function loadSettings(): Settings {
     bpmMin: 85,
     bpmMax: 175,
     backend: 'auto',
-    columns: ['index', 'color', 'title', 'artist', 'bpm', 'key', 'duration', 'rating', 'status'],
+    columns: [
+      'index',
+      'color',
+      'title',
+      'artist',
+      'bpm',
+      'key',
+      'energy',
+      'duration',
+      'rating',
+      'status',
+    ],
     columnWidths: {},
     acoustidKey: '',
     autoCuesAfterAnalysis: false,
@@ -215,6 +230,10 @@ class AppState {
   /** Base rows: collection or the selected list, in list order. Duplicates in playlists are
    *  kept; `pos` is the position within the list. */
   baseRows = $derived.by(() => {
+    if (this.plan)
+      return this.plan.list
+        .map((s, pos) => ({ t: this.trackIndex.get(s.track_id), pos }))
+        .filter((r): r is { t: Track; pos: number } => r.t !== undefined);
     if (this.selectedNode === null) return this.tracks.map((t, pos) => ({ t, pos }));
     return this.nodeTrackIds
       .map((id, pos) => ({ t: this.trackIndex.get(id), pos }))
@@ -252,6 +271,8 @@ class AppState {
             return t.duration_sec ?? -1;
           case 'rating':
             return t.rating;
+          case 'energy':
+            return t.energy ?? -1;
           case 'year':
             return t.year ?? -1;
           case 'date_added':
@@ -393,7 +414,60 @@ class AppState {
     if (this.selectedNode === folder) this.nodeTrackIds = out;
   }
 
+  /** Set planner: suggestions for the track after `from` replace the table rows. */
+  plan = $state<{
+    from: TrackId;
+    direction: Direction;
+    exclude: TrackId[];
+    list: Suggestion[];
+  } | null>(null);
+
+  /** Starts the planner for the loaded track; the tracks of the open list count as played. */
+  async startPlan() {
+    const cur = this.current?.track;
+    if (!cur) return;
+    const exclude =
+      this.currentNode && this.currentNode.kind !== 'folder' ? [...this.nodeTrackIds] : [];
+    this.selection = [];
+    this.plan = { from: cur.id, direction: 'hold', exclude, list: [] };
+    await this.refreshPlan();
+  }
+
+  async refreshPlan() {
+    const p = this.plan;
+    if (!p) return;
+    const list = await this.guard(() =>
+      api.planNext(p.from, {
+        direction: p.direction,
+        exclude: $state.snapshot(p.exclude),
+        limit: 50,
+        max_bpm_diff: 8,
+      }),
+    );
+    if (list && this.plan === p) {
+      this.selection = [];
+      p.list = list;
+    }
+  }
+
+  /** The planner follows the loaded track; the previous one counts as played. */
+  async planFollow(id: TrackId) {
+    const p = this.plan;
+    if (!p || p.from === id) return;
+    if (!p.exclude.includes(p.from)) p.exclude.push(p.from);
+    p.from = id;
+    await this.refreshPlan();
+  }
+
+  async estimateEnergy(ids: TrackId[], overwrite: boolean) {
+    const r = await this.guard(() => api.energyEstimate(ids, overwrite));
+    if (!r) return;
+    this.toast(t('energy.done', { set: r.set, kept: r.kept, skipped: r.not_analyzed }));
+    await this.loadAll();
+  }
+
   async selectNode(id: NodeId | null) {
+    this.plan = null;
     this.selectedNode = id;
     this.view = 'library';
     this.selection = [];

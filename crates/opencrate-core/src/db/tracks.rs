@@ -13,7 +13,7 @@ use crate::{Error, Result};
 
 const TRACK_COLUMNS: &str = "id, path, title, artist, album, genre, comment, year, track_no, \
      duration_sec, bitrate, samplerate, file_size, file_mtime, bpm, bpm_locked, key, rating, \
-     color, date_added, analyzed_at, missing";
+     color, date_added, analyzed_at, missing, energy";
 
 fn track_from_row(r: &Row<'_>) -> rusqlite::Result<Track> {
     Ok(Track {
@@ -39,6 +39,7 @@ fn track_from_row(r: &Row<'_>) -> rusqlite::Result<Track> {
         date_added: r.get(19)?,
         analyzed_at: r.get(20)?,
         missing: r.get(21)?,
+        energy: r.get(22)?,
     })
 }
 
@@ -70,6 +71,12 @@ fn validate_track(t: &Track) -> Result<()> {
         return Err(Error::Invalid(format!(
             "rating {} out of range 0..=5",
             t.rating
+        )));
+    }
+    if t.energy.is_some_and(|e| !(1..=10).contains(&e)) {
+        return Err(Error::Invalid(format!(
+            "energy {:?} out of range 1..=10",
+            t.energy
         )));
     }
     if t.bpm.is_some_and(|b| !(b.is_finite() && b > 0.0)) {
@@ -111,9 +118,9 @@ impl Library {
         self.conn.execute(
             "INSERT INTO tracks (path, title, artist, album, genre, comment, year, track_no,
                  duration_sec, bitrate, samplerate, file_size, file_mtime, bpm, bpm_locked, key,
-                 rating, color, date_added, analyzed_at, missing)
+                 rating, color, date_added, analyzed_at, missing, energy)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                 ?18, ?19, ?20, ?21)",
+                 ?18, ?19, ?20, ?21, ?22)",
             params![
                 track.path,
                 track.title,
@@ -136,6 +143,7 @@ impl Library {
                 date_added,
                 track.analyzed_at,
                 track.missing,
+                track.energy,
             ],
         )?;
         Ok(self.conn.last_insert_rowid())
@@ -149,7 +157,7 @@ impl Library {
                  comment = ?7, year = ?8, track_no = ?9, duration_sec = ?10, bitrate = ?11,
                  samplerate = ?12, file_size = ?13, file_mtime = ?14, bpm = ?15, bpm_locked = ?16,
                  key = ?17, rating = ?18, color = ?19, date_added = ?20, analyzed_at = ?21,
-                 missing = ?22
+                 missing = ?22, energy = ?23
              WHERE id = ?1",
             params![
                 track.id,
@@ -174,6 +182,7 @@ impl Library {
                 track.date_added,
                 track.analyzed_at,
                 track.missing,
+                track.energy,
             ],
         )?;
         if n == 0 {

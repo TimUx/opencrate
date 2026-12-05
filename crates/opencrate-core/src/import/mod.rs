@@ -256,6 +256,7 @@ fn merge_track(old: &Track, new: &Track) -> Track {
             old.rating
         },
         color: new.color.or(old.color),
+        energy: new.energy.or(old.energy),
         date_added: old.date_added,
         analyzed_at: old.analyzed_at,
         missing: new.missing,

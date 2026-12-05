@@ -16,6 +16,7 @@ use opencrate_core::backup::{self, BackupInfo};
 use opencrate_core::compute::{self, DeviceInfo};
 use opencrate_core::db::{History, HistoryInfo};
 use opencrate_core::duplicates::{self, DuplicateGroup, Merge};
+use opencrate_core::energy::{self, EnergyReport};
 use opencrate_core::export::{self, ExportOptions, ExportSummary};
 use opencrate_core::gigcues::{self, GigCueReport};
 use opencrate_core::import::{self, ImportOptions, ImportSummary, ImportedLibrary, Warning};
@@ -23,6 +24,7 @@ use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::model::{
     BeatMarker, Cue, LibraryStats, Node, NodeId, NodeKind, Track, TrackChange, TrackId,
 };
+use opencrate_core::planner::{self, PlanOptions, Suggestion};
 use opencrate_core::quality::{self, QualityReport};
 use opencrate_core::relocate::{self, Move, Relocation};
 use opencrate_core::smart::{self, SmartRules};
@@ -397,6 +399,7 @@ pub fn update_track(state: State<'_, AppState>, track: Track) -> CmdResult<Track
         t.year = track.year;
         t.track_no = track.track_no;
         t.rating = track.rating.min(5);
+        t.energy = track.energy.map(|e| e.clamp(1, 10));
         t.color = track.color;
         t.key = track.key;
         t.bpm = track.bpm;
@@ -756,6 +759,28 @@ pub fn auto_cues(
 ) -> CmdResult<AutoCueReport> {
     state.edit("auto_cues", None, |lib| {
         autocue::apply(lib, &tracks, replace)
+    })
+}
+
+/// Set planner: tracks that fit after `from`, best first.
+#[tauri::command]
+pub fn plan_next(
+    state: State<'_, AppState>,
+    from: TrackId,
+    options: PlanOptions,
+) -> CmdResult<Vec<Suggestion>> {
+    planner::suggest(&state.lib(), from, &options).map_err(err)
+}
+
+/// Estimates the energy level of `tracks` from their stored analysis (one undo step).
+#[tauri::command]
+pub fn energy_estimate(
+    state: State<'_, AppState>,
+    tracks: Vec<TrackId>,
+    overwrite: bool,
+) -> CmdResult<EnergyReport> {
+    state.edit("estimate_energy", None, |lib| {
+        energy::fill(lib, &tracks, overwrite)
     })
 }
 
