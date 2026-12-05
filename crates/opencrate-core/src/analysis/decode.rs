@@ -5,10 +5,10 @@ use std::fs::File;
 use std::path::Path;
 
 use symphonia::core::codecs::CodecParameters;
-use symphonia::core::codecs::audio::AudioDecoderOptions;
+use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
 use symphonia::core::errors::Error as SymError;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, TrackType};
+use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
 use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
 use symphonia::core::meta::MetadataOptions;
 
@@ -36,18 +36,22 @@ fn sym(e: SymError) -> Error {
     Error::Invalid(format!("audio decoding: {e}"))
 }
 
-/// Decodes `path`, mixes all channels to mono and resamples to `rate`.
-///
-/// Corrupt packets are skipped (like DJ software does); a file without any decodable audio is an
-/// error.
-pub fn decode_mono(path: &Path, rate: u32) -> Result<Decoded> {
+type Opened = (
+    Box<dyn FormatReader>,
+    Box<dyn AudioDecoder>,
+    u32,
+    symphonia::core::codecs::audio::AudioCodecParameters,
+);
+
+/// Opens the default audio track of `path` with a decoder.
+fn open(path: &Path) -> Result<Opened> {
     let file = File::open(path)?;
     let mss = MediaSourceStream::new(Box::new(file), MediaSourceStreamOptions::default());
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
         hint.with_extension(ext);
     }
-    let mut format = symphonia::default::get_probe()
+    let format = symphonia::default::get_probe()
         .probe(
             &hint,
             mss,
@@ -62,10 +66,106 @@ pub fn decode_mono(path: &Path, rate: u32) -> Result<Decoded> {
     let Some(CodecParameters::Audio(params)) = track.codec_params.clone() else {
         return Err(Error::Invalid("no audio codec parameters".into()));
     };
-    let mut decoder = symphonia::default::get_codecs()
+    let decoder = symphonia::default::get_codecs()
         .make_audio_decoder(&params, &AudioDecoderOptions::default())
         .map_err(sym)?;
+    Ok((format, decoder, track_id, params))
+}
 
+/// Result of decoding a whole file at its own sample rate, for the quality check.
+#[derive(Debug, Clone, Default)]
+pub struct Inspection {
+    /// Mono mix at the file's sample rate.
+    pub mono: Vec<f32>,
+    pub rate: u32,
+    pub channels: usize,
+    /// Packets that could not be decoded (skipped).
+    pub bad_packets: usize,
+    /// Decoding stopped early because of a read error.
+    pub read_error: Option<String>,
+    /// Runs of at least three consecutive full-scale samples, over all channels.
+    pub clipped_runs: usize,
+    /// Highest absolute sample value.
+    pub peak: f32,
+}
+
+/// Decodes the whole file without resampling, counting broken packets and clipping.
+pub fn inspect(path: &Path) -> Result<Inspection> {
+    let (mut format, mut decoder, track_id, _) = open(path)?;
+    let mut out = Inspection::default();
+    let mut interleaved: Vec<f32> = Vec::new();
+    // Current run length of full-scale samples per channel.
+    let mut runs: Vec<usize> = Vec::new();
+    loop {
+        let packet = match format.next_packet() {
+            Ok(Some(p)) => p,
+            Ok(None) => break,
+            Err(SymError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
+            Err(SymError::ResetRequired) => break,
+            Err(e) => {
+                out.read_error = Some(e.to_string());
+                break;
+            }
+        };
+        if packet.track_id != track_id {
+            continue;
+        }
+        let buf = match decoder.decode(&packet) {
+            Ok(b) => b,
+            Err(SymError::DecodeError(_)) => {
+                out.bad_packets += 1;
+                continue;
+            }
+            Err(e) => {
+                out.read_error = Some(e.to_string());
+                break;
+            }
+        };
+        let spec = buf.spec();
+        let ch = spec.channels().count().max(1);
+        if out.rate == 0 {
+            out.rate = spec.rate();
+            out.channels = ch;
+        }
+        if runs.len() < ch {
+            runs.resize(ch, 0);
+        }
+        interleaved.clear();
+        buf.copy_to_vec_interleaved(&mut interleaved);
+        let scale = 1.0 / ch as f32;
+        for frame in interleaved.chunks_exact(ch) {
+            let mut sum = 0.0;
+            for (c, &x) in frame.iter().enumerate() {
+                let a = x.abs();
+                out.peak = out.peak.max(a);
+                if a >= 0.999 {
+                    runs[c] += 1;
+                    if runs[c] == 3 {
+                        out.clipped_runs += 1;
+                    }
+                } else {
+                    runs[c] = 0;
+                }
+                sum += x;
+            }
+            out.mono.push(sum * scale);
+        }
+    }
+    if out.rate == 0 {
+        return Err(Error::Invalid(
+            out.read_error
+                .unwrap_or_else(|| "no decodable audio".into()),
+        ));
+    }
+    Ok(out)
+}
+
+/// Decodes `path`, mixes all channels to mono and resamples to `rate`.
+///
+/// Corrupt packets are skipped (like DJ software does); a file without any decodable audio is an
+/// error.
+pub fn decode_mono(path: &Path, rate: u32) -> Result<Decoded> {
+    let (mut format, mut decoder, track_id, params) = open(path)?;
     let mut resampler: Option<Resampler> = None;
     let mut source_rate = params.sample_rate.unwrap_or(0);
     let mut channels = params.channels.as_ref().map_or(0, |c| c.count());

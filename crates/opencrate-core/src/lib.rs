@@ -18,6 +18,7 @@ pub mod export;
 pub mod import;
 pub mod key;
 pub mod model;
+pub mod quality;
 pub mod relocate;
 pub mod tagging;
 

@@ -5,10 +5,12 @@
   import Backups from './Backups.svelte';
   import Duplicates from './Duplicates.svelte';
   import MissingFiles from './MissingFiles.svelte';
+  import Quality from './Quality.svelte';
 
   const TABS: { id: ToolsTab; label: MessageKey }[] = [
     { id: 'missing', label: 'tools.missing' },
     { id: 'duplicates', label: 'tools.duplicates' },
+    { id: 'quality', label: 'tools.quality' },
     { id: 'backups', label: 'tools.backups' },
   ];
 </script>
@@ -26,6 +28,8 @@
     <MissingFiles />
   {:else if app.toolsTab === 'duplicates'}
     <Duplicates />
+  {:else if app.toolsTab === 'quality'}
+    <Quality />
   {:else if app.toolsTab === 'backups'}
     <Backups />
   {/if}

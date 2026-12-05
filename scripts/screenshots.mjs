@@ -32,6 +32,8 @@ const TEXT = {
     tools: "Werkzeuge",
     duplicates: "Duplikate",
     findDup: "Duplikate suchen",
+    quality: "Qualität",
+    checkAll: "Alle Tracks prüfen",
   },
   en: {
     read: "Read file",
@@ -45,6 +47,8 @@ const TEXT = {
     tools: "Tools",
     duplicates: "Duplicates",
     findDup: "Find duplicates",
+    quality: "Quality",
+    checkAll: "Check all tracks",
   },
 }[LANG];
 const NAMES = {
@@ -58,6 +62,7 @@ const NAMES = {
     "09-analyse": "09-analysis",
     "10-einstellungen": "10-settings",
     "12-duplikate": "12-duplicates",
+    "13-qualitaet": "13-quality",
   },
 }[LANG];
 if (!TEXT) throw new Error(`unknown language ${LANG}`);
@@ -300,6 +305,15 @@ try {
     await click(byText('.view .actions button', '${TEXT.findDup}'), 600);
   }`);
   await shot("12-duplikate");
+
+  // Tools: quality check of the demo library.
+  await run(`async () => {
+    await click(byText('.view .tabs button', '${TEXT.quality}'), 300);
+    await click(byText('.view .actions button', '${TEXT.checkAll}'), 200);
+    for (let i = 0; i < 100 && !$('.results'); i++) await sleep(200);
+    await sleep(300);
+  }`);
+  await shot("13-qualitaet");
 
   ws.close();
 } finally {

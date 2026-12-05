@@ -47,8 +47,8 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
   - undo / redo for every edit.
 - **Analyse:** BPM, beat grid with downbeat, key and waveform, in parallel on all cores, with an
   optional GPU path. Auto cues mark intro, drops, breakdowns and outro on free pads.
-- **Clean up:** find moved or renamed files again, merge tracks that are in the library twice, and
-  restore one of the automatic daily backups.
+- **Clean up:** find moved or renamed files again, merge tracks that are in the library twice, spot
+  fake-quality, clipping or broken files, and restore one of the automatic daily backups.
 - **Export:**
 
   | Target | What you get |

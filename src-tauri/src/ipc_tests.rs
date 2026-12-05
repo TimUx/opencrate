@@ -269,6 +269,10 @@ fn analysis_and_waveform() {
     assert_eq!(detail["track"]["key"], 21);
     assert_eq!(detail["file_exists"], true);
 
+    let quality = h.call("quality_check", json!({ "tracks": [] }));
+    assert_eq!(quality["checked"], 1);
+    assert_eq!(quality["cancelled"], false);
+
     match h.raw("track_waveform", json!({ "id": id })).unwrap() {
         InvokeResponseBody::Raw(b) => {
             assert_eq!(

@@ -23,7 +23,7 @@ The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players
 7. [Track panel: playback, cues, loops, beat grid](#7-track-panel)
 8. [Metadata, covers and completing tags online](#8-metadata-and-covers)
 9. [Analysis: BPM, beat grid, key, waveform](#9-analysis)
-10. [Tools: missing files, duplicates, auto cues, backups](#10-tools)
+10. [Tools: missing files, duplicates, auto cues, quality, backups](#10-tools)
 11. [Undo and redo](#11-undo-and-redo)
 12. [Exporting to other DJ programs and players](#12-export)
 13. [Settings and keyboard shortcuts](#13-settings-and-keyboard-shortcuts)
@@ -418,6 +418,24 @@ Right-click tracks → **Set auto cues** places hot cues where the track changes
 - **Set auto cues, replacing own hot cues** first removes the track's own hot cues.
 - In the analysis view, **"Then set auto cues"** places them right after the analysis.
 
+### Checking quality
+
+![Result of the quality check](images/en/13-quality.png)
+
+**Check all tracks** (or **Check selected**) decodes every file completely and reports:
+
+| Message | Meaning |
+| --- | --- |
+| probably upconverted | The file is FLAC/WAV or has 256 kbit/s or more, but everything above a frequency edge is missing – typical of a 128 kbit/s MP3 (edge around 16 kHz) that was saved again |
+| clipping | at least 30 spots per minute where the signal hits the limit |
+| truncated | the file is more than three seconds shorter than its header says |
+| broken blocks / reading stops early | parts of the file cannot be decoded |
+| unreadable | the file cannot be opened at all |
+
+The check takes about as long as an analysis and changes nothing. **Create crate** puts the tracks
+with issues into a new crate, so you can go through them at your own pace. Old recordings without
+highs look like upconverted files; if in doubt, check with a spectrogram.
+
 ### Backups
 
 OpenCrate backs up the library by itself:
@@ -554,6 +572,7 @@ opencrate relocate ~/Music --apply               # find missing files again
 opencrate duplicates                             # list duplicates; --merge merges them
 opencrate auto-cues                              # auto cues for all analysed tracks
 opencrate backup                                 # make a backup; --restore <file> restores one
+opencrate quality                                # check the quality of all tracks; --file <file>
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/me/STICK --copy-files --playlist "Friday Set"

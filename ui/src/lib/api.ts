@@ -29,6 +29,8 @@ import type {
   NodeKind,
   RelocateProgress,
   DuplicateGroup,
+  QualityProgress,
+  QualityReport,
   BackupInfo,
   Backups,
   TrackChange,
@@ -87,6 +89,8 @@ export interface Backend {
   autoCues(tracks: TrackId[], replace: boolean): Promise<AutoCueReport>;
   /** Re-checks all files; returns the number of missing tracks. */
   missingRefresh(): Promise<number>;
+  qualityCheck(tracks: TrackId[]): Promise<QualityReport>;
+  onQualityProgress(cb: (p: QualityProgress) => void): Promise<UnlistenFn>;
   backupList(): Promise<Backups>;
   backupCreate(): Promise<BackupInfo>;
   backupRestore(path: string): Promise<void>;
@@ -159,6 +163,8 @@ function createTauriBackend(): Backend {
     onTagsProgress: (cb) => listen<TagsProgress>('tags-progress', (e) => cb(e.payload)),
     autoCues: (tracks, replace) => call('auto_cues', { tracks, replace }),
     missingRefresh: () => call('missing_refresh'),
+    qualityCheck: (tracks) => call('quality_check', { tracks }),
+    onQualityProgress: (cb) => listen<QualityProgress>('quality-progress', (e) => cb(e.payload)),
     backupList: () => call('backup_list'),
     backupCreate: () => call('backup_create'),
     backupRestore: (path) => call('backup_restore', { path }),

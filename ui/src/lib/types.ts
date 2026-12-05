@@ -362,3 +362,29 @@ export interface Backups {
   backups: BackupInfo[];
   keep_automatic: number;
 }
+
+export type QualityIssue =
+  | { kind: 'unreadable'; error: string }
+  | { kind: 'decode_errors'; packets: number; stopped: boolean }
+  | { kind: 'truncated'; expected_sec: number; decoded_sec: number }
+  | { kind: 'clipping'; runs: number; per_minute: number }
+  | { kind: 'transcoded'; cutoff_hz: number; claimed: string };
+
+export interface TrackQuality {
+  track_id: TrackId;
+  cutoff_hz: number | null;
+  peak_db: number | null;
+  issues: QualityIssue[];
+}
+
+export interface QualityReport {
+  checked: number;
+  missing: number;
+  tracks: TrackQuality[];
+  cancelled: boolean;
+}
+
+export interface QualityProgress {
+  done: number;
+  total: number;
+}

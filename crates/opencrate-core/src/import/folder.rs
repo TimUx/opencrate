@@ -211,6 +211,11 @@ fn natural_key(s: &str) -> Vec<(u8, u64, String)> {
 }
 
 /// Reads one file. Unreadable tags still give a track (title from the file name) plus a warning.
+/// Track fields read from one audio file's tags and headers (not stored anywhere).
+pub fn track_from_file(path: &Path) -> Track {
+    read_track(path).0.track
+}
+
 fn read_track(path: &Path) -> (ImportedTrack, Option<Warning>) {
     let p = path.to_string_lossy().into_owned();
     let mut track = Track::new(p.clone());

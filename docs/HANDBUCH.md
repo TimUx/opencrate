@@ -20,7 +20,7 @@ CDJ/XDJ-Player, Engine-DJ-Player oder Serato schreiben.
 7. [Track-Panel: Abspielen, Cues, Loops, Beatgrid](#7-track-panel)
 8. [Metadaten, Cover und Tags online ergänzen](#8-metadaten-und-cover)
 9. [Analyse: BPM, Beatgrid, Tonart, Wellenform](#9-analyse)
-10. [Werkzeuge: fehlende Dateien, Duplikate, Auto-Cues, Backups](#10-werkzeuge)
+10. [Werkzeuge: fehlende Dateien, Duplikate, Auto-Cues, Qualität, Backups](#10-werkzeuge)
 11. [Rückgängig und Wiederholen](#11-rückgängig-und-wiederholen)
 12. [Export für andere DJ-Programme und Player](#12-export)
 13. [Einstellungen und Tastenkürzel](#13-einstellungen-und-tastenkürzel)
@@ -425,6 +425,24 @@ Rechtsklick auf Tracks → **Auto-Cues setzen** legt Hot-Cues an die Stellen, an
 - **Auto-Cues setzen, eigene Hot-Cues ersetzen** löscht vorher die eigenen Hot-Cues des Tracks.
 - In der Analyse-Ansicht setzt **„Danach Auto-Cues setzen“** sie gleich nach der Analyse.
 
+### Qualität prüfen
+
+![Ergebnis der Qualitätsprüfung](images/13-qualitaet.png)
+
+**Alle Tracks prüfen** (oder **Markierte prüfen**) dekodiert jede Datei vollständig und meldet:
+
+| Meldung | Bedeutung |
+| --- | --- |
+| vermutlich hochkonvertiert | Die Datei ist FLAC/WAV oder hat 256 kbit/s und mehr, aber über einer Frequenzkante fehlt alles – typisch für eine MP3 mit 128 kbit/s (Kante um 16 kHz), die neu gespeichert wurde |
+| übersteuert | mindestens 30 Stellen pro Minute, an denen das Signal am Anschlag hängt |
+| abgeschnitten | die Datei ist mehr als drei Sekunden kürzer als ihr Kopf angibt |
+| defekte Blöcke / Lesen bricht ab | Teile der Datei lassen sich nicht dekodieren |
+| nicht lesbar | die Datei lässt sich gar nicht öffnen |
+
+Die Prüfung dauert etwa so lange wie eine Analyse und verändert nichts. **Als Crate anlegen** legt
+die auffälligen Tracks in eine neue Crate, damit du sie in Ruhe durchgehen kannst. Alte Aufnahmen
+ohne Höhen sehen aus wie hochkonvertierte Dateien; im Zweifel mit einem Spektrogramm gegenprüfen.
+
 ### Backups
 
 OpenCrate sichert die Bibliothek selbst:
@@ -561,6 +579,7 @@ opencrate relocate ~/Musik --apply               # fehlende Dateien wiederfinden
 opencrate duplicates                             # Duplikate anzeigen; --merge führt zusammen
 opencrate auto-cues                              # Auto-Cues für alle analysierten Tracks
 opencrate backup                                 # Backup anlegen; --restore <datei> stellt her
+opencrate quality                                # Qualität aller Tracks prüfen; --file <datei>
 opencrate export traktor --out /media/ich/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/ich/STICK --copy-files --playlist "Friday Set"

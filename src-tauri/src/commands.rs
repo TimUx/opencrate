@@ -22,6 +22,7 @@ use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::model::{
     BeatMarker, Cue, LibraryStats, Node, NodeId, NodeKind, Track, TrackChange, TrackId,
 };
+use opencrate_core::quality::{self, QualityReport};
 use opencrate_core::relocate::{self, Move, Relocation};
 use opencrate_core::tagging::{self, LookupOptions, TagUpdate, TrackMatches};
 use serde::{Deserialize, Serialize};
@@ -677,6 +678,34 @@ pub fn auto_cues(
     state.edit("auto_cues", None, |lib| {
         autocue::apply(lib, &tracks, replace)
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Quality check
+
+/// Decodes the files of `tracks` (all when empty) and reports problems; changes nothing.
+#[tauri::command]
+pub async fn quality_check<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    tracks: Vec<TrackId>,
+) -> CmdResult<QualityReport> {
+    let cancel = state.start_job()?;
+    let path = state.path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let lib = Library::open(&path)?;
+        let ids = if tracks.is_empty() {
+            lib.tracks()?.into_iter().map(|t| t.id).collect()
+        } else {
+            tracks
+        };
+        quality::check(&lib, &ids, &cancel, &mut |p| {
+            let _ = app.emit("quality-progress", p);
+        })
+    })
+    .await;
+    state.end_job();
+    result.map_err(err)?.map_err(err)
 }
 
 // ---------------------------------------------------------------------------------------------

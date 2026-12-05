@@ -178,6 +178,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Check audio files for fake quality (transcodes), clipping, truncation and decode errors
+    Quality {
+        /// Track ids (default: all); or check single files with --file
+        ids: Vec<i64>,
+        /// Check these files without a library
+        #[arg(long)]
+        file: Vec<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Back up the library (backups folder next to it); `--restore` replaces it with a backup
     Backup {
         /// Backup file to restore (the current state is backed up first)
@@ -474,6 +484,7 @@ fn main() -> Result<()> {
             }
             duplicates_cmd(&lib, merge, json)?;
         }
+        Command::Quality { ids, file, json } => quality_cmd(cli.library, ids, file, json)?,
         Command::Backup { restore, json } => {
             backup_cmd(&library_path(cli.library)?, restore, json)?;
         }
@@ -812,6 +823,69 @@ fn analyze_library(
             report.failed.len()
         );
     }
+    Ok(())
+}
+
+fn quality_cmd(
+    library: Option<PathBuf>,
+    ids: Vec<i64>,
+    files: Vec<PathBuf>,
+    json: bool,
+) -> Result<()> {
+    use opencrate_core::quality;
+    let results: Vec<(String, quality::TrackQuality)> = if files.is_empty() {
+        let lib = Library::open(library_path(library)?)?;
+        let ids = if ids.is_empty() {
+            lib.tracks()?.into_iter().map(|t| t.id).collect()
+        } else {
+            ids
+        };
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let report = quality::check(&lib, &ids, &cancel, &mut |p| {
+            if !json {
+                eprint!("\r{} / {}", p.done, p.total);
+            }
+        })?;
+        if !json {
+            eprintln!();
+        }
+        let mut out = Vec::new();
+        for q in report.tracks {
+            let path = lib.track(q.track_id)?.map(|t| t.path).unwrap_or_default();
+            out.push((path, q));
+        }
+        out
+    } else {
+        files
+            .iter()
+            .map(|f| {
+                let t = opencrate_core::import::folder::track_from_file(f);
+                (t.path.clone(), quality::check_track(&t))
+            })
+            .collect()
+    };
+    if json {
+        let list: Vec<_> = results
+            .iter()
+            .map(|(p, q)| serde_json::json!({ "path": p, "result": q }))
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&list)?);
+        return Ok(());
+    }
+    for (path, q) in &results {
+        let cut = q.cutoff_hz.map_or("full band".to_string(), |c| {
+            format!("edge {:.1} kHz", f64::from(c) / 1000.0)
+        });
+        println!(
+            "{path}\n    {cut}, peak {:.1} dBFS",
+            q.peak_db.unwrap_or(f32::NEG_INFINITY)
+        );
+        for i in &q.issues {
+            println!("    ! {i:?}");
+        }
+    }
+    let flagged = results.iter().filter(|(_, q)| !q.issues.is_empty()).count();
+    println!("{flagged} files with issues");
     Ok(())
 }
 

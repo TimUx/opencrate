@@ -5,6 +5,8 @@ import type { Backend } from './api';
 import type {
   AnalysisProgress,
   BackupInfo,
+  QualityIssue,
+  QualityProgress,
   BeatMarker,
   CopyProgress,
   Cue,
@@ -247,6 +249,7 @@ export function createMockBackend(): Backend {
     return f;
   };
   const exportListeners = new Set<(p: CopyProgress) => void>();
+  const qualityListeners = new Set<(p: QualityProgress) => void>();
   let cancelled = false;
 
   // Undo: a snapshot of the whole demo library before each edit.
@@ -725,6 +728,49 @@ export function createMockBackend(): Backend {
         });
       }
       return out;
+    },
+    qualityCheck: async (ids) => {
+      cancelled = false;
+      const list = db.tracks.filter((t) => !ids.length || ids.includes(t.id));
+      const present = list.filter((t) => !t.missing);
+      const out = [];
+      for (const [i, t] of present.entries()) {
+        if (cancelled) break;
+        if (i % 12 === 0) {
+          qualityListeners.forEach((cb) => cb({ done: i, total: present.length }));
+          await sleep(60);
+        }
+        const issues: QualityIssue[] = [];
+        let cutoff: number | null = t.bitrate === 192 ? 19000 : 20000;
+        if (t.id % 37 === 5) {
+          cutoff = 16000;
+          issues.push({ kind: 'transcoded', cutoff_hz: 16000, claimed: `${t.bitrate} kbit/s` });
+        }
+        if (t.id % 53 === 11)
+          issues.push({
+            kind: 'clipping',
+            runs: 2210,
+            per_minute: 2210 / ((t.duration_sec ?? 300) / 60),
+          });
+        if (t.id % 97 === 40)
+          issues.push({
+            kind: 'truncated',
+            expected_sec: t.duration_sec ?? 300,
+            decoded_sec: 94.2,
+          });
+        if (t.id === 133) issues.push({ kind: 'decode_errors', packets: 14, stopped: false });
+        if (issues.length) out.push({ track_id: t.id, cutoff_hz: cutoff, peak_db: -0.1, issues });
+      }
+      return {
+        checked: present.length,
+        missing: list.length - present.length,
+        tracks: out,
+        cancelled,
+      };
+    },
+    onQualityProgress: async (cb) => {
+      qualityListeners.add(cb);
+      return () => qualityListeners.delete(cb);
     },
     backupList: async () => ({
       dir: backupDir,
