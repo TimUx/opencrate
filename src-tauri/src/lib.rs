@@ -68,6 +68,8 @@ pub fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         commands::analyze_tracks,
         commands::tags_lookup,
         commands::auto_cues,
+        commands::duplicates_find,
+        commands::duplicates_merge,
         commands::missing_refresh,
         commands::relocate_search,
         commands::relocate_apply,

@@ -2,9 +2,13 @@
 <script lang="ts">
   import { t, type MessageKey } from '../lib/i18n.svelte';
   import { app, type ToolsTab } from '../lib/state.svelte';
+  import Duplicates from './Duplicates.svelte';
   import MissingFiles from './MissingFiles.svelte';
 
-  const TABS: { id: ToolsTab; label: MessageKey }[] = [{ id: 'missing', label: 'tools.missing' }];
+  const TABS: { id: ToolsTab; label: MessageKey }[] = [
+    { id: 'missing', label: 'tools.missing' },
+    { id: 'duplicates', label: 'tools.duplicates' },
+  ];
 </script>
 
 <div class="view">
@@ -18,6 +22,8 @@
   </div>
   {#if app.toolsTab === 'missing'}
     <MissingFiles />
+  {:else if app.toolsTab === 'duplicates'}
+    <Duplicates />
   {/if}
 </div>
 

@@ -23,11 +23,12 @@ The same library can also go onto a stick for CDJ/XDJ players, Engine DJ players
 7. [Track panel: playback, cues, loops, beat grid](#7-track-panel)
 8. [Metadata, covers and completing tags online](#8-metadata-and-covers)
 9. [Analysis: BPM, beat grid, key, waveform](#9-analysis)
-10. [Undo and redo](#10-undo-and-redo)
-11. [Exporting to other DJ programs and players](#11-export)
-12. [Settings and keyboard shortcuts](#12-settings-and-keyboard-shortcuts)
-13. [Command line](#13-command-line)
-14. [Troubleshooting](#14-troubleshooting)
+10. [Tools: missing files, duplicates, auto cues](#10-tools)
+11. [Undo and redo](#11-undo-and-redo)
+12. [Exporting to other DJ programs and players](#12-export)
+13. [Settings and keyboard shortcuts](#13-settings-and-keyboard-shortcuts)
+14. [Command line](#14-command-line)
+15. [Troubleshooting](#15-troubleshooting)
 
 ---
 
@@ -139,7 +140,7 @@ Without a DJ program you can start straight from your audio files:
 4. **Read folder** shows the preview, **Import** applies it.
 5. Then **Analyse new tracks** takes you to the [analysis](#9-analysis): BPM, beat grid, key and
    waveform. After that set cues in the [track panel](#7-track-panel), build playlists and
-   [export](#11-export).
+   [export](#12-export).
 
 OpenCrate does not change the audio files. When you add music to the folder, simply import it again:
 known tracks are recognised, only new ones are added, and the crates follow the folder's content.
@@ -357,7 +358,62 @@ Good to know:
 - The analysis runs on all processor cores and can be cancelled.
 - After an analysis, earlier edits can no longer be undone.
 
-## 10. Undo and redo
+## 10. Tools
+
+**Tools** in the sidebar holds clean-up functions for the library. Every change made there can be
+undone with **Ctrl+Z**.
+
+### Finding missing files
+
+When the status bar says **"… files missing"**, clicking it opens this tab.
+
+1. **Check all files** looks which files are still in place.
+2. Choose the folder where the music lives now and click **Search for missing files**.
+3. OpenCrate proposes a new path for every track it finds. It matches by the same name and size, the
+   same name, the same size, or artist and title in the file name with the same length. The last two
+   are marked grey: check them briefly.
+4. If a proposal is wrong, pick one of the alternatives from the list or untick it.
+5. **Apply … paths** changes only the paths. Cues, beat grids and lists stay with the track.
+
+### Merging duplicates
+
+![Duplicates found, with the track to keep selected](images/en/12-duplicates.png)
+
+**Find duplicates** finds songs that are in the library twice:
+- the same artist, title and length (at most two seconds apart). Case and punctuation do not count.
+  Different mixes of a song have different lengths and stay apart.
+- the same file in two folders (same name, same size).
+
+Each group preselects the track with the most work in it: file present, most cues, analysed, best
+rating, highest bitrate. Use the circle in front of another track to keep that one instead.
+
+**Merge** keeps that track and removes the others from the library:
+- Playlists and crates point to the kept track afterwards.
+- Empty fields (album, genre, year, key, colour …) are filled from the copies; the best rating wins.
+- If the kept track has no cues, it takes those of the copy with the most cues. Beat grid and
+  waveform come from an analysed copy of the same length.
+- The origin in other programs moves along, so a new import does not add the copy again.
+- The audio files themselves stay on disk.
+
+### Auto cues
+
+Right-click tracks → **Set auto cues** places hot cues where the track changes:
+
+| Cue | Colour | Position |
+| --- | --- | --- |
+| Intro | green | first downbeat |
+| Drop, Drop 2 … | red | the bass comes in |
+| Breakdown | blue | the bass pauses for at least eight bars |
+| Outro | yellow | the bass stops for good; otherwise 16 bars before the end |
+
+- They are based on the beat grid and waveform from the analysis. Tracks not analysed yet are
+  skipped.
+- Only free pads are used. If one of your own hot cues lies within half a second, the automatic one
+  is left out.
+- **Set auto cues, replacing own hot cues** first removes the track's own hot cues.
+- In the analysis view, **"Then set auto cues"** places them right after the analysis.
+
+## 11. Undo and redo
 
 ![Status bar with an undo message](images/en/06-undo.png)
 
@@ -382,7 +438,7 @@ Hovering over the arrows shows what would be reverted. A message confirms each s
 - In text fields, Ctrl + Z works on the text as usual.
 - **Import and analysis cannot be undone.** After them, the history starts afresh.
 
-## 11. Export
+## 12. Export
 
 ![Export for Traktor to a USB stick](images/en/08-export.png)
 
@@ -431,7 +487,7 @@ replaces the copies, and with them the Serato data inside. The checklist for rea
 [HARDWARE_TEST.md](HARDWARE_TEST.md) (German); details on every format are in
 [FORMATS.md](FORMATS.md).
 
-## 12. Settings and keyboard shortcuts
+## 13. Settings and keyboard shortcuts
 
 ![Settings](images/en/10-settings.png)
 
@@ -460,7 +516,7 @@ replaces the copies, and with them the Serato data inside. The checklist for rea
 
 On the Mac, use ⌘ instead of Ctrl.
 
-## 13. Command line
+## 14. Command line
 
 The program `opencrate` does the same without the interface, e.g. for scripts. It uses the same
 library as the app.
@@ -474,6 +530,9 @@ opencrate import folder ~/Music/New --lists single   # … or one crate (none: t
 opencrate analyze --library-tracks               # analyse new tracks
 opencrate tags                                   # suggestions for incomplete tracks
 opencrate tags --apply                           # … store sure matches (≥ 90 %)
+opencrate relocate ~/Music --apply               # find missing files again
+opencrate duplicates                             # list duplicates; --merge merges them
+opencrate auto-cues                              # auto cues for all analysed tracks
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/me/STICK --copy-files --playlist "Friday Set"
@@ -482,7 +541,7 @@ opencrate export engine-dj --engine-schema list  # selectable Engine versions
 
 `opencrate <command> --help` lists all options.
 
-## 14. Troubleshooting
+## 15. Troubleshooting
 
 | Problem | Solution |
 |---|---|

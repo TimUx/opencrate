@@ -224,7 +224,7 @@ pub fn search(
 }
 
 /// Lower case, letters and digits only, single spaces.
-fn normalize(s: &str) -> String {
+pub(crate) fn normalize(s: &str) -> String {
     s.chars()
         .map(|c| if c.is_alphanumeric() { c } else { ' ' })
         .collect::<String>()

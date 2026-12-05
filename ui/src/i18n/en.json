@@ -266,6 +266,16 @@
   "keys.redo": "Redo (also Ctrl + Y)",
   "tools.title": "Tools",
   "tools.missing": "Missing files",
+  "tools.duplicates": "Duplicates",
+  "dup.lead": "Songs that are in the library twice – same artist, title and length, or the same file in two folders. Merging keeps one track: lists point to it, and empty fields, cues and beat grid are taken from the copies. The files themselves stay on disk.",
+  "dup.find": "Find duplicates",
+  "dup.none": "No duplicates found.",
+  "dup.found": "{n} groups found",
+  "dup.merge": "Merge {n} groups",
+  "dup.merged": "Merged {n} duplicate tracks",
+  "dup.keep": "Keep",
+  "dup.reason.same_file": "same file",
+  "dup.reason.same_tags": "same tags",
   "missing.lead": "Find moved or renamed files again. Cues, beat grids and lists stay; only the path changes.",
   "missing.check": "Check all files",
   "missing.count": "{n} tracks missing",
@@ -282,5 +292,6 @@
   "missing.reason.name": "same name",
   "missing.reason.size": "same size – check",
   "missing.reason.tags": "title and length – check",
-  "autocue.done": "Auto cues: {cues} cues set on {tracks} tracks ({skipped} not analysed yet)"
+  "autocue.done": "Auto cues: {cues} cues set on {tracks} tracks ({skipped} not analysed yet)",
+  "undo.merge_duplicates": "Merge duplicates"
 }

@@ -459,3 +459,31 @@ fn tags_apply_is_one_undo_step() {
         before
     );
 }
+
+#[test]
+fn merging_duplicates_is_one_undo_step() {
+    let h = harness();
+    import_fixtures(&h);
+    let tracks = h.call("list_tracks", json!({}));
+    let n = tracks.as_array().unwrap().len();
+    let (a, b) = (tracks[0]["id"].clone(), tracks[1]["id"].clone());
+    let groups = h.call("duplicates_find", json!({}));
+    assert!(groups.is_array());
+
+    let removed = h.call(
+        "duplicates_merge",
+        json!({ "merges": [{ "keep": a, "remove": [b] }] }),
+    );
+    assert_eq!(removed, 1);
+    assert_eq!(
+        h.call("list_tracks", json!({})).as_array().unwrap().len(),
+        n - 1
+    );
+
+    let undone = h.call("undo", json!({}));
+    assert_eq!(undone["action"], "merge_duplicates");
+    assert_eq!(
+        h.call("list_tracks", json!({})).as_array().unwrap().len(),
+        n
+    );
+}

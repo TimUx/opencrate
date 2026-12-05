@@ -29,6 +29,9 @@ const TEXT = {
     tags: "Tags ergänzen",
     lookup: "nachschlagen",
     settings: "Einstellungen",
+    tools: "Werkzeuge",
+    duplicates: "Duplikate",
+    findDup: "Duplikate suchen",
   },
   en: {
     read: "Read file",
@@ -39,6 +42,9 @@ const TEXT = {
     tags: "Complete tags",
     lookup: "Look up",
     settings: "Settings",
+    tools: "Tools",
+    duplicates: "Duplicates",
+    findDup: "Find duplicates",
   },
 }[LANG];
 const NAMES = {
@@ -51,6 +57,7 @@ const NAMES = {
     "07-musikordner": "07-folder",
     "09-analyse": "09-analysis",
     "10-einstellungen": "10-settings",
+    "12-duplikate": "12-duplicates",
   },
 }[LANG];
 if (!TEXT) throw new Error(`unknown language ${LANG}`);
@@ -284,6 +291,15 @@ try {
     await sleep(300);
   }`);
   await shot("11-tags");
+
+  // Tools: duplicates found in the demo library.
+  await fresh();
+  await run(`async () => {
+    await click(byText('.sidebar nav .item', '${TEXT.tools}'), 400);
+    await click(byText('.view .tabs button', '${TEXT.duplicates}'), 300);
+    await click(byText('.view .actions button', '${TEXT.findDup}'), 600);
+  }`);
+  await shot("12-duplikate");
 
   ws.close();
 } finally {

@@ -325,3 +325,16 @@ export interface AutoCueReport {
   cues_set: number;
   not_analyzed: number;
 }
+
+export type DuplicateReason = 'same_file' | 'same_tags';
+
+export interface DuplicateGroup {
+  reason: DuplicateReason;
+  /** Proposed track to keep first. */
+  tracks: TrackId[];
+}
+
+export interface Merge {
+  keep: TrackId;
+  remove: TrackId[];
+}

@@ -11,6 +11,7 @@ pub mod beatgrid;
 pub mod compute;
 pub mod cover;
 pub mod db;
+pub mod duplicates;
 pub mod error;
 pub mod export;
 pub mod import;

@@ -46,7 +46,8 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
     files without tags by their sound) – reviewed field by field, never written into your files;
   - undo / redo for every edit.
 - **Analyse:** BPM, beat grid with downbeat, key and waveform, in parallel on all cores, with an
-  optional GPU path.
+  optional GPU path. Auto cues mark intro, drops, breakdowns and outro on free pads.
+- **Clean up:** find moved or renamed files again, and merge tracks that are in the library twice.
 - **Export:**
 
   | Target | What you get |
@@ -136,6 +137,8 @@ opencrate export m3u --out /media/me/STICK --copy-files --layout playlist
 opencrate analyze track.mp3                  # print BPM, grid, key (library unchanged)
 opencrate analyze --library-tracks           # analyse new library tracks (BPM lock respected)
 opencrate tags                               # suggest missing tags from MusicBrainz; --apply stores them
+opencrate relocate ~/Music --apply           # find missing files below a folder
+opencrate duplicates                         # list tracks that are in the library twice; --merge
 ```
 
 The library lives in `<data dir>/OpenCrate/library.sqlite`:

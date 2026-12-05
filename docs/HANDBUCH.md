@@ -20,11 +20,12 @@ CDJ/XDJ-Player, Engine-DJ-Player oder Serato schreiben.
 7. [Track-Panel: Abspielen, Cues, Loops, Beatgrid](#7-track-panel)
 8. [Metadaten, Cover und Tags online ergänzen](#8-metadaten-und-cover)
 9. [Analyse: BPM, Beatgrid, Tonart, Wellenform](#9-analyse)
-10. [Rückgängig und Wiederholen](#10-rückgängig-und-wiederholen)
-11. [Export für andere DJ-Programme und Player](#11-export)
-12. [Einstellungen und Tastenkürzel](#12-einstellungen-und-tastenkürzel)
-13. [Kommandozeile](#13-kommandozeile)
-14. [Probleme und Lösungen](#14-probleme-und-lösungen)
+10. [Werkzeuge: fehlende Dateien, Duplikate, Auto-Cues](#10-werkzeuge)
+11. [Rückgängig und Wiederholen](#11-rückgängig-und-wiederholen)
+12. [Export für andere DJ-Programme und Player](#12-export)
+13. [Einstellungen und Tastenkürzel](#13-einstellungen-und-tastenkürzel)
+14. [Kommandozeile](#14-kommandozeile)
+15. [Probleme und Lösungen](#15-probleme-und-lösungen)
 
 ---
 
@@ -139,7 +140,7 @@ Ohne DJ-Programm geht es direkt von den Audio-Dateien aus:
 4. **Ordner lesen** zeigt die Vorschau, **Importieren** übernimmt alles.
 5. Danach führt **Neue Tracks analysieren** direkt zur [Analyse](#9-analyse): BPM, Beatgrid, Tonart
    und Wellenform. Anschließend Cues im [Track-Panel](#7-track-panel) setzen, Playlists anlegen und
-   [exportieren](#11-export).
+   [exportieren](#12-export).
 
 Die Audio-Dateien selbst ändert OpenCrate dabei nicht. Wer neue Musik in den Ordner legt, importiert
 ihn einfach noch einmal: Vorhandene Tracks werden erkannt, nur neue kommen hinzu, und die Crates
@@ -360,7 +361,65 @@ Gut zu wissen:
 - Die Analyse läuft auf allen Prozessorkernen und lässt sich abbrechen.
 - Nach einer Analyse lassen sich frühere Bearbeitungen nicht mehr rückgängig machen.
 
-## 10. Rückgängig und Wiederholen
+## 10. Werkzeuge
+
+Unter **Werkzeuge** in der Seitenleiste liegen Aufräum-Funktionen für die Bibliothek. Alle
+Änderungen daraus lassen sich mit **Strg+Z** rückgängig machen.
+
+### Fehlende Dateien wiederfinden
+
+Steht in der Statusleiste **„… Dateien fehlen“**, öffnet ein Klick darauf diesen Reiter.
+
+1. **Alle Dateien prüfen** schaut nach, welche Dateien noch an ihrem Platz liegen.
+2. Wähle den Ordner, in dem die Musik jetzt liegt, und klicke **Fehlende Dateien suchen**.
+3. OpenCrate schlägt für jeden gefundenen Track einen neuen Pfad vor. Gesucht wird nach gleichem
+   Namen und gleicher Größe, nach gleichem Namen, nach gleicher Größe oder nach Interpret und Titel
+   im Dateinamen bei gleicher Länge. Die beiden letzten sind grau markiert: kurz prüfen.
+4. Passt der Vorschlag nicht, wähle eine der Alternativen aus der Liste oder nimm den Haken weg.
+5. **… Pfade übernehmen** ändert nur die Pfade. Cues, Beatgrids und Listen bleiben am Track.
+
+### Duplikate zusammenführen
+
+![Gefundene Duplikate mit Auswahl des Tracks, der bleibt](images/12-duplikate.png)
+
+**Duplikate suchen** findet Songs, die zweimal in der Bibliothek sind:
+- gleicher Interpret, Titel und Länge (höchstens zwei Sekunden Unterschied). Groß- und
+  Kleinschreibung und Satzzeichen zählen nicht. Verschiedene Mixe eines Songs sind verschieden lang
+  und bleiben getrennt.
+- dieselbe Datei in zwei Ordnern (gleicher Name, gleiche Größe).
+
+Pro Gruppe ist der Track vorgewählt, in dem am meisten Arbeit steckt: Datei vorhanden, die meisten
+Cues, analysiert, beste Wertung, höchste Bitrate. Mit dem Kreis davor wählst du einen anderen.
+
+**Zusammenführen** behält diesen Track und entfernt die anderen aus der Bibliothek:
+- Playlists und Crates zeigen danach auf den behaltenen Track.
+- Leere Felder (Album, Genre, Jahr, Tonart, Farbe …) werden aus den Kopien gefüllt, die beste
+  Wertung gewinnt.
+- Hat der behaltene Track keine Cues, übernimmt er die der Kopie mit den meisten Cues. Beatgrid und
+  Wellenform kommen von einer analysierten Kopie gleicher Länge.
+- Die Herkunft aus anderen Programmen geht mit, damit ein neuer Import die Kopie nicht wieder anlegt.
+- Die Audiodateien selbst bleiben auf der Festplatte.
+
+### Auto-Cues
+
+Rechtsklick auf Tracks → **Auto-Cues setzen** legt Hot-Cues an die Stellen, an denen sich ein Track
+ändert:
+
+| Cue | Farbe | Stelle |
+| --- | --- | --- |
+| Intro | grün | erster Taktanfang |
+| Drop, Drop 2 … | rot | der Bass setzt ein |
+| Breakdown | blau | der Bass setzt für mindestens acht Takte aus |
+| Outro | gelb | der Bass hört endgültig auf; sonst 16 Takte vor Schluss |
+
+- Grundlage sind Beatgrid und Wellenform aus der Analyse. Nicht analysierte Tracks werden
+  übersprungen.
+- Belegt werden nur freie Pads. Liegt schon ein eigener Hot-Cue innerhalb einer halben Sekunde,
+  entfällt der automatische.
+- **Auto-Cues setzen, eigene Hot-Cues ersetzen** löscht vorher die eigenen Hot-Cues des Tracks.
+- In der Analyse-Ansicht setzt **„Danach Auto-Cues setzen“** sie gleich nach der Analyse.
+
+## 11. Rückgängig und Wiederholen
 
 ![Statusleiste mit Rückgängig-Meldung](images/06-rueckgaengig.png)
 
@@ -386,7 +445,7 @@ bestätigt jeden Schritt.
 - In Textfeldern wirkt Strg + Z wie gewohnt auf den Text.
 - **Import und Analyse sind nicht umkehrbar.** Danach beginnt der Verlauf neu.
 
-## 11. Export
+## 12. Export
 
 ![Export für Traktor auf einen USB-Stick](images/08-export.png)
 
@@ -434,7 +493,7 @@ Kopieren ersetzt die kopierten Dateien und damit die Serato-Daten darin. Die Pr�
 Player steht in [HARDWARE_TEST.md](HARDWARE_TEST.md), Details zu jedem Format in
 [FORMATS.md](FORMATS.md).
 
-## 12. Einstellungen und Tastenkürzel
+## 13. Einstellungen und Tastenkürzel
 
 ![Einstellungen](images/10-einstellungen.png)
 
@@ -463,7 +522,7 @@ Player steht in [HARDWARE_TEST.md](HARDWARE_TEST.md), Details zu jedem Format in
 
 Auf dem Mac gilt ⌘ statt Strg.
 
-## 13. Kommandozeile
+## 14. Kommandozeile
 
 Das Programm `opencrate` kann dasselbe ohne Oberfläche, z. B. für Skripte. Es nutzt dieselbe
 Bibliothek wie die App.
@@ -477,6 +536,9 @@ opencrate import folder ~/Musik/Neu --lists single   # … oder eine Crate (none
 opencrate analyze --library-tracks               # neue Tracks analysieren
 opencrate tags                                   # Vorschläge für unvollständige Tracks
 opencrate tags --apply                           # … sichere Treffer (≥ 90 %) übernehmen
+opencrate relocate ~/Musik --apply               # fehlende Dateien wiederfinden
+opencrate duplicates                             # Duplikate anzeigen; --merge führt zusammen
+opencrate auto-cues                              # Auto-Cues für alle analysierten Tracks
 opencrate export traktor --out /media/ich/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/ich/STICK --copy-files --playlist "Friday Set"
@@ -485,7 +547,7 @@ opencrate export engine-dj --engine-schema list  # wählbare Engine-Versionen
 
 `opencrate <befehl> --help` zeigt alle Optionen.
 
-## 14. Probleme und Lösungen
+## 15. Probleme und Lösungen
 
 | Problem | Lösung |
 |---|---|

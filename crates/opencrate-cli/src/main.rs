@@ -178,6 +178,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Find tracks that are in the library twice (same song or same file) and merge them
+    Duplicates {
+        /// Merge every group into its proposed track (the first one listed)
+        #[arg(long)]
+        merge: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Find moved or renamed audio files of missing tracks below a folder
     Relocate {
         /// Folder to search (sub-folders included)
@@ -445,6 +453,10 @@ fn main() -> Result<()> {
                     report.cues_set, report.tracks, report.not_analyzed
                 );
             }
+        }
+        Command::Duplicates { merge, json } => {
+            let lib = Library::open(library_path(cli.library)?)?;
+            duplicates_cmd(&lib, merge, json)?;
         }
         Command::Relocate {
             folder,
@@ -777,6 +789,52 @@ fn analyze_library(
             report.key_set,
             report.skipped_locked,
             report.failed.len()
+        );
+    }
+    Ok(())
+}
+
+fn duplicates_cmd(lib: &Library, merge: bool, json: bool) -> Result<()> {
+    use opencrate_core::duplicates;
+    let groups = duplicates::find(lib)?;
+    let removed = if merge {
+        let merges: Vec<duplicates::Merge> = groups
+            .iter()
+            .map(|g| duplicates::Merge {
+                keep: g.tracks[0],
+                remove: g.tracks[1..].to_vec(),
+            })
+            .collect();
+        duplicates::merge(lib, &merges)?
+    } else {
+        0
+    };
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "groups": groups,
+                "removed": merge.then_some(removed),
+            }))?
+        );
+        return Ok(());
+    }
+    for g in &groups {
+        println!("[{:?}]", g.reason);
+        for (i, id) in g.tracks.iter().enumerate() {
+            let path = lib.track(*id)?.map(|t| t.path).unwrap_or_default();
+            println!("  {} #{id} {path}", if i == 0 { "keep" } else { "    " });
+        }
+    }
+    if merge {
+        println!(
+            "Merged:    {} groups, {removed} tracks removed from the library",
+            groups.len()
+        );
+    } else {
+        println!(
+            "{} groups found; run with --merge to keep the first track of each",
+            groups.len()
         );
     }
     Ok(())

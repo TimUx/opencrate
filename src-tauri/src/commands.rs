@@ -14,6 +14,7 @@ use opencrate_core::analysis::{self, AnalysisOptions, BackendChoice, StoreOption
 use opencrate_core::autocue::{self, AutoCueReport};
 use opencrate_core::compute::{self, DeviceInfo};
 use opencrate_core::db::{History, HistoryInfo};
+use opencrate_core::duplicates::{self, DuplicateGroup, Merge};
 use opencrate_core::export::{self, ExportOptions, ExportSummary};
 use opencrate_core::import::{self, ImportOptions, ImportSummary, ImportedLibrary, Warning};
 use opencrate_core::key::{Key, KeyNotation};
@@ -638,6 +639,23 @@ pub fn auto_cues(
 ) -> CmdResult<AutoCueReport> {
     state.edit("auto_cues", None, |lib| {
         autocue::apply(lib, &tracks, replace)
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Duplicates
+
+/// Groups of tracks that are the same song (proposed track to keep first); changes nothing.
+#[tauri::command]
+pub fn duplicates_find(state: State<'_, AppState>) -> CmdResult<Vec<DuplicateGroup>> {
+    duplicates::find(&state.lib()).map_err(err)
+}
+
+/// Merges duplicates into the kept tracks; returns the number of tracks removed.
+#[tauri::command]
+pub fn duplicates_merge(state: State<'_, AppState>, merges: Vec<Merge>) -> CmdResult<usize> {
+    state.edit("merge_duplicates", None, |lib| {
+        duplicates::merge(lib, &merges)
     })
 }
 

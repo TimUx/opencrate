@@ -145,6 +145,23 @@ function buildLibrary() {
       cues.set(i, list);
     }
   }
+  // A few songs imported twice (a download next to the purchased file).
+  for (const [n, src] of [17, 42, 88, 150].entries()) {
+    const o = tracks[src - 1];
+    tracks.push({
+      ...o,
+      id: 241 + n,
+      path: `/home/dj/Downloads/${o.artist} - ${o.title}.mp3`,
+      title: n === 1 ? o.title.toUpperCase() : o.title,
+      duration_sec: (o.duration_sec ?? 0) + (n % 2 ? 1 : 0),
+      bitrate: 192,
+      bpm: null,
+      key: null,
+      rating: n === 2 ? 5 : 0,
+      analyzed_at: null,
+      missing: false,
+    });
+  }
   const nodes: Node[] = [
     { id: 1, parent_id: null, name: 'Gigs', kind: 'folder', position: 0 },
     { id: 2, parent_id: 1, name: 'Friday Set', kind: 'playlist', position: 0 },
@@ -157,7 +174,7 @@ function buildLibrary() {
     [2, [12, 5, 77, 31, 8, 140, 91, 23]],
     [3, [3, 4, 18, 66, 102]],
     [4, [5, 8, 40, 41, 42, 120, 130]],
-    [6, [200, 201, 7]],
+    [6, [200, 201, 7, 242]],
   ]);
   return { tracks, cues, grids, nodes, members };
 }
@@ -677,6 +694,62 @@ export function createMockBackend(): Backend {
         });
       }
       return out;
+    },
+    duplicatesFind: async () => {
+      const norm = (x: string) =>
+        x
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, ' ')
+          .trim();
+      const groups = new Map<string, Track[]>();
+      for (const t of db.tracks) {
+        const k = `${norm(t.artist)}|${norm(t.title)}`;
+        if (!t.artist || !t.title) continue;
+        groups.set(k, [...(groups.get(k) ?? []), t]);
+      }
+      const rich = (t: Track) => [
+        t.missing ? 0 : 1,
+        db.cues.get(t.id)?.length ?? 0,
+        t.analyzed_at ? 1 : 0,
+        t.rating,
+        t.bitrate ?? 0,
+      ];
+      const cmp = (a: Track, b: Track) => {
+        const [x, y] = [rich(a), rich(b)];
+        for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i];
+        return a.id - b.id;
+      };
+      return [...groups.values()]
+        .filter(
+          (g) =>
+            g.length > 1 &&
+            g.every((t) => Math.abs((t.duration_sec ?? 0) - (g[0].duration_sec ?? 0)) <= 2),
+        )
+        .map((g) => ({ reason: 'same_tags' as const, tracks: g.sort(cmp).map((t) => t.id) }));
+    },
+    duplicatesMerge: async (merges) => {
+      edit('merge_duplicates');
+      let removed = 0;
+      for (const m of merges) {
+        const k = track(m.keep);
+        for (const id of m.remove) {
+          const o = track(id);
+          k.album ||= o.album;
+          k.genre ||= o.genre;
+          k.comment ||= o.comment;
+          k.rating = Math.max(k.rating, o.rating);
+          if (!db.cues.get(k.id)?.length && db.cues.get(id)?.length)
+            db.cues.set(k.id, db.cues.get(id)!);
+          for (const [n, v] of db.members) {
+            const list = v.map((t) => (t === id ? k.id : t));
+            const kind = db.nodes.find((x) => x.id === n)?.kind;
+            db.members.set(n, kind === 'crate' ? [...new Set(list)] : list);
+          }
+          db.tracks = db.tracks.filter((t) => t.id !== id);
+          removed++;
+        }
+      }
+      return removed;
     },
     relocateApply: async (moves) => {
       edit('relocate');

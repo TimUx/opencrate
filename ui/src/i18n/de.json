@@ -266,6 +266,16 @@
   "keys.redo": "Wiederholen (auch Strg + Y)",
   "tools.title": "Werkzeuge",
   "tools.missing": "Fehlende Dateien",
+  "tools.duplicates": "Duplikate",
+  "dup.lead": "Songs, die doppelt in der Bibliothek sind – gleicher Interpret, Titel und Länge oder dieselbe Datei in zwei Ordnern. Beim Zusammenführen bleibt ein Track: Listen zeigen auf ihn, leere Felder, Cues und Beatgrid werden von den Kopien übernommen. Die Dateien selbst bleiben auf der Festplatte.",
+  "dup.find": "Duplikate suchen",
+  "dup.none": "Keine Duplikate gefunden.",
+  "dup.found": "{n} Gruppen gefunden",
+  "dup.merge": "{n} Gruppen zusammenführen",
+  "dup.merged": "{n} doppelte Tracks zusammengeführt",
+  "dup.keep": "Behalten",
+  "dup.reason.same_file": "gleiche Datei",
+  "dup.reason.same_tags": "gleiche Tags",
   "missing.lead": "Verschobene oder umbenannte Dateien wiederfinden. Cues, Beatgrids und Listen bleiben erhalten, nur der Pfad ändert sich.",
   "missing.check": "Alle Dateien prüfen",
   "missing.count": "{n} Tracks fehlen",
@@ -282,5 +292,6 @@
   "missing.reason.name": "gleicher Name",
   "missing.reason.size": "gleiche Größe – prüfen",
   "missing.reason.tags": "Titel und Länge – prüfen",
-  "autocue.done": "Auto-Cues: {cues} Cues auf {tracks} Tracks gesetzt ({skipped} noch nicht analysiert)"
+  "autocue.done": "Auto-Cues: {cues} Cues auf {tracks} Tracks gesetzt ({skipped} noch nicht analysiert)",
+  "undo.merge_duplicates": "Duplikate zusammenführen"
 }
