@@ -130,7 +130,7 @@ separately before they are built.
 - ✅ Edit several tracks at once in the metadata editor (artist, album, genre with suggestions, year, rating, colour, comment); mixed values shown as "(mixed)"; one undo step (`update_tracks`)
 - ✅ Backups: `VACUUM INTO` into `backups/` next to the library; automatic once a day at start-up and before imports, merging duplicates and overwriting analyses (10 newest kept), manual ones kept; restore checks the file, backs up the current state first and reopens the library. Tools view, CLI `opencrate backup [--restore <file>]`
 - ✅ Quality check: full decode at the file's rate; transcodes from a steep spectral edge (≥ 25 dB drop within 1 kHz above 11 kHz; flagged below 19.5 kHz for lossless, below 17 kHz for ≥ 256 kbit/s), clipping (≥ 30 runs of 3 full-scale samples per minute), truncation (> 3 s short), decode errors. Verified with ffmpeg-made transcodes. Report only, "Create crate" for the flagged tracks. Tools view, CLI `opencrate quality [--file]`
-- ⬜ Covers from the Cover Art Archive for tracks without one (cached, used by the exports)
+- ✅ Covers from the Cover Art Archive for tracks without one: release group found via the stored recording id or a sure search match (≥ 0.9), front-500 image cached in `covers/` next to the library (file name = hash of the audio path), used by `cover::find` after embedded and folder covers, so the table, panel and CDJ export get it. Tags view, CLI `opencrate covers`. Verified live
 - ⬜ Write tags into the audio files (explicit opt-in per action)
 - ⬜ Watch folders: import new files from music folders automatically
 - ⬜ Export profiles: save an export setup ("Stick for Traktor at Max") and repeat it with one click

@@ -6,6 +6,7 @@
 //! the fields the user accepted in the library – never in the audio files – and remembers the
 //! MusicBrainz recording id as a track source, so a later lookup goes straight to it.
 
+pub mod covers;
 pub mod fingerprint;
 pub mod musicbrainz;
 

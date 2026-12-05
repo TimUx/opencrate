@@ -24,6 +24,7 @@ use opencrate_core::model::{
 };
 use opencrate_core::quality::{self, QualityReport};
 use opencrate_core::relocate::{self, Move, Relocation};
+use opencrate_core::tagging::covers::CoverReport;
 use opencrate_core::tagging::{self, LookupOptions, TagUpdate, TrackMatches};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -50,6 +51,7 @@ impl AppState {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
+        opencrate_core::cover::set_cache_dir(opencrate_core::cover::cache_dir_for(&path));
         Ok(Self {
             lib: Mutex::new(Library::open(&path)?),
             path,
@@ -678,6 +680,47 @@ pub fn auto_cues(
     state.edit("auto_cues", None, |lib| {
         autocue::apply(lib, &tracks, replace)
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Covers
+
+/// Downloads covers from the Cover Art Archive for tracks without one (all when `tracks` is
+/// empty) into the cover cache.
+#[tauri::command]
+pub async fn covers_fetch<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    tracks: Vec<TrackId>,
+    acoustid_key: Option<String>,
+) -> CmdResult<CoverReport> {
+    let cancel = state.start_job()?;
+    let path = state.path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let lib = Library::open(&path)?;
+        let ids = if tracks.is_empty() {
+            lib.tracks()?
+                .into_iter()
+                .filter(|t| !t.missing)
+                .map(|t| t.id)
+                .collect()
+        } else {
+            tracks
+        };
+        tagging::covers::fetch(
+            &lib,
+            &ids,
+            &opencrate_core::cover::cache_dir_for(&path),
+            acoustid_key,
+            &cancel,
+            &mut |p| {
+                let _ = app.emit("covers-progress", p);
+            },
+        )
+    })
+    .await;
+    state.end_job();
+    result.map_err(err)?.map_err(err)
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -178,6 +178,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Download covers from the Cover Art Archive for tracks without one
+    Covers {
+        /// Track ids (default: all)
+        ids: Vec<i64>,
+        /// Your AcoustID key, for tracks without artist/title (default: OPENCRATE_ACOUSTID_KEY)
+        #[arg(long)]
+        acoustid_key: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Check audio files for fake quality (transcodes), clipping, truncation and decode errors
     Quality {
         /// Track ids (default: all); or check single files with --file
@@ -484,6 +494,44 @@ fn main() -> Result<()> {
             }
             duplicates_cmd(&lib, merge, json)?;
         }
+        Command::Covers {
+            ids,
+            acoustid_key,
+            json,
+        } => {
+            let path = library_path(cli.library)?;
+            let lib = Library::open(&path)?;
+            let ids = if ids.is_empty() {
+                lib.tracks()?.into_iter().map(|t| t.id).collect()
+            } else {
+                ids
+            };
+            let cancel = std::sync::atomic::AtomicBool::new(false);
+            let report = tagging::covers::fetch(
+                &lib,
+                &ids,
+                &opencrate_core::cover::cache_dir_for(&path),
+                acoustid_key.or_else(tagging::acoustid_key_from_env),
+                &cancel,
+                &mut |p| {
+                    if !json {
+                        eprint!("\r{} / {} – {} covers", p.done, p.total, p.found);
+                    }
+                },
+            )?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                eprintln!();
+                println!(
+                    "Covers: {} found, {} already had one, {} not found, {} failed",
+                    report.found,
+                    report.had_cover,
+                    report.not_found,
+                    report.failed.len()
+                );
+            }
+        }
         Command::Quality { ids, file, json } => quality_cmd(cli.library, ids, file, json)?,
         Command::Backup { restore, json } => {
             backup_cmd(&library_path(cli.library)?, restore, json)?;
@@ -565,7 +613,10 @@ fn main() -> Result<()> {
 
 fn library_path(explicit: Option<PathBuf>) -> Result<PathBuf> {
     match explicit.or_else(Library::default_path) {
-        Some(p) => Ok(p),
+        Some(p) => {
+            opencrate_core::cover::set_cache_dir(opencrate_core::cover::cache_dir_for(&p));
+            Ok(p)
+        }
         None => bail!("no data directory found – pass --library <file>"),
     }
 }

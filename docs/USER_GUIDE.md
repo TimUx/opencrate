@@ -301,6 +301,11 @@ suggests the genres already in the library.
 - **Where shown:** in the track panel, in the metadata editor and in the table's "Cover" column.
 - **On export:** the CDJ stick gets the covers automatically.
 - **Storage:** covers are only read, never stored in the library.
+- **Downloading missing covers:** under **Complete tags → Missing covers**, OpenCrate fetches the
+  album cover from the [Cover Art Archive](https://coverartarchive.org) for tracks without one. The
+  track is looked up on MusicBrainz as for the tags; a cover is used only for a sure match (90 % or
+  more). The images are kept in the `covers` folder next to the library; audio files and music
+  folders stay unchanged. Embedded covers and images in the folder always come first.
 
 ### Completing tags online
 
@@ -573,6 +578,7 @@ opencrate duplicates                             # list duplicates; --merge merg
 opencrate auto-cues                              # auto cues for all analysed tracks
 opencrate backup                                 # make a backup; --restore <file> restores one
 opencrate quality                                # check the quality of all tracks; --file <file>
+opencrate covers                                 # download missing covers from the Cover Art Archive
 opencrate export traktor --out /media/me/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/me/STICK --copy-files --playlist "Friday Set"

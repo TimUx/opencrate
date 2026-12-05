@@ -388,3 +388,18 @@ export interface QualityProgress {
   done: number;
   total: number;
 }
+
+export interface CoverProgress {
+  done: number;
+  total: number;
+  found: number;
+}
+
+export interface CoverReport {
+  checked: number;
+  had_cover: number;
+  found: number;
+  not_found: number;
+  failed: [TrackId, string][];
+  cancelled: boolean;
+}

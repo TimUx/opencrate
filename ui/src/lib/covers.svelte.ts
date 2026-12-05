@@ -31,3 +31,8 @@ export function cover(id: TrackId, size: number): string | null {
   }
   return null;
 }
+
+/** Asks again for covers that were missing (after covers were downloaded). */
+export function forgetMissingCovers() {
+  for (const [key, url] of cache) if (url === null) cache.delete(key);
+}

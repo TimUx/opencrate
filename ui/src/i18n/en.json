@@ -330,5 +330,11 @@
   "missing.reason.tags": "title and length – check",
   "autocue.done": "Auto cues: {cues} cues set on {tracks} tracks ({skipped} not analysed yet)",
   "undo.merge_duplicates": "Merge duplicates",
-  "undo.update_tracks": "Edit several tracks"
+  "undo.update_tracks": "Edit several tracks",
+  "covers.title": "Missing covers",
+  "covers.lead": "Downloads the album cover from the Cover Art Archive (500 px) for tracks without one. Tracks are looked up on MusicBrainz as above; a cover is used only for a sure match (90 % or more). The images go into the \"covers\" folder next to the library – audio files and music folders stay unchanged. The CDJ export includes them.",
+  "covers.run": "Download covers ({n} tracks)",
+  "covers.progress": "{done} / {total} · {found} covers found",
+  "covers.done": "{found} covers downloaded · {had} already had one · {missing} without a sure match",
+  "covers.failed": "{n} errors (network?)"
 }

@@ -5,6 +5,7 @@ import type { Backend } from './api';
 import type {
   AnalysisProgress,
   BackupInfo,
+  CoverProgress,
   QualityIssue,
   QualityProgress,
   BeatMarker,
@@ -250,6 +251,9 @@ export function createMockBackend(): Backend {
   };
   const exportListeners = new Set<(p: CopyProgress) => void>();
   const qualityListeners = new Set<(p: QualityProgress) => void>();
+  const coverListeners = new Set<(p: CoverProgress) => void>();
+  /** Tracks that got a cover from the (pretend) Cover Art Archive. */
+  const downloaded = new Set<TrackId>();
   let cancelled = false;
 
   // Undo: a snapshot of the whole demo library before each edit.
@@ -446,7 +450,8 @@ export function createMockBackend(): Backend {
           v.filter((t) => !ids.includes(t)),
         );
     },
-    trackCover: async (id) => demoCover(track(id)),
+    trackCover: async (id) =>
+      demoCover(track(id)) ?? (downloaded.has(id) ? demoCover({ ...track(id), album: 'x' }) : null),
     historyInfo: async () => history(),
     undo: async () => replay(undoStack, redoStack),
     redo: async () => replay(redoStack, undoStack),
@@ -728,6 +733,30 @@ export function createMockBackend(): Backend {
         });
       }
       return out;
+    },
+    coversFetch: async (ids) => {
+      cancelled = false;
+      const list = db.tracks.filter((t) => !t.missing && (!ids.length || ids.includes(t.id)));
+      const report = { checked: 0, had_cover: 0, found: 0, not_found: 0, failed: [], cancelled };
+      for (const [i, t] of list.entries()) {
+        if (cancelled) break;
+        coverListeners.forEach((cb) => cb({ done: i, total: list.length, found: report.found }));
+        report.checked++;
+        if (demoCover(t) || downloaded.has(t.id)) {
+          report.had_cover++;
+          continue;
+        }
+        await sleep(120);
+        if (t.id % 3) {
+          downloaded.add(t.id);
+          report.found++;
+        } else report.not_found++;
+      }
+      return { ...report, cancelled };
+    },
+    onCoversProgress: async (cb) => {
+      coverListeners.add(cb);
+      return () => coverListeners.delete(cb);
     },
     qualityCheck: async (ids) => {
       cancelled = false;

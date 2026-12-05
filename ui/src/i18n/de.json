@@ -330,5 +330,11 @@
   "missing.reason.tags": "Titel und Länge – prüfen",
   "autocue.done": "Auto-Cues: {cues} Cues auf {tracks} Tracks gesetzt ({skipped} noch nicht analysiert)",
   "undo.merge_duplicates": "Duplikate zusammenführen",
-  "undo.update_tracks": "Mehrere Tracks bearbeiten"
+  "undo.update_tracks": "Mehrere Tracks bearbeiten",
+  "covers.title": "Fehlende Cover",
+  "covers.lead": "Lädt für Tracks ohne Cover das Albumcover aus dem Cover Art Archive (500 px). Gesucht wird wie oben über MusicBrainz; ein Cover gibt es nur bei einem sicheren Treffer (ab 90 %). Die Bilder landen im Ordner „covers“ neben der Bibliothek – Audiodateien und Musikordner bleiben unverändert. Der CDJ-Export nimmt sie mit.",
+  "covers.run": "Cover laden ({n} Tracks)",
+  "covers.progress": "{done} / {total} · {found} Cover gefunden",
+  "covers.done": "{found} Cover geladen · {had} hatten schon eins · {missing} ohne sicheren Treffer",
+  "covers.failed": "{n} Fehler (Netzwerk?)"
 }

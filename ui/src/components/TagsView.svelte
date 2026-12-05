@@ -3,6 +3,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { api } from '../lib/api';
+  import CoverFetch from './CoverFetch.svelte';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/state.svelte';
   import type {
@@ -46,6 +47,10 @@
         return queue;
     }
   });
+  /** Covers: "incomplete tags" says nothing about covers, so it means all tracks there. */
+  const coverIds = $derived(
+    scope === 'incomplete' ? app.tracks.filter((x) => !x.missing).map((x) => x.id) : ids,
+  );
   const hasKey = $derived(app.settings.acoustidKey.trim() !== '');
 
   onMount(async () => {
@@ -202,6 +207,8 @@
       </div>
       <p class="dim">{progress.done} / {progress.total} · {progress.path}</p>
     {/if}
+
+    <CoverFetch ids={coverIds} disabled={running} />
   {:else}
     <div class="summary">
       <strong>{t('tags.found', { found, total: results.length })}</strong>

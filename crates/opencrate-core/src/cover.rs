@@ -1,10 +1,67 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Album covers: the front cover embedded in a track's tags, else an image file such as
-//! `cover.jpg` in its folder. Covers are only read, never stored in the library.
+//! `cover.jpg` in its folder, else a cover downloaded from the Cover Art Archive into the cover
+//! cache (`covers/` next to the library). Audio files and their folders are never written.
 
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
+use std::sync::RwLock;
+
+/// Folder of downloaded covers; set once the library is opened.
+static CACHE: RwLock<Option<PathBuf>> = RwLock::new(None);
+
+/// The cover cache for the library at `library_path`.
+pub fn cache_dir_for(library_path: &Path) -> PathBuf {
+    library_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("covers")
+}
+
+/// Makes [`find`] look into `dir` for downloaded covers.
+pub fn set_cache_dir(dir: PathBuf) {
+    *CACHE.write().unwrap_or_else(|e| e.into_inner()) = Some(dir);
+}
+
+/// Cache file name (without extension) for an audio file: FNV-1a hash of its path.
+fn cache_key(audio: &Path) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in audio.to_string_lossy().as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// The downloaded cover of `audio` in `dir`, if there is one.
+pub fn cached_file(dir: &Path, audio: &Path) -> Option<PathBuf> {
+    let key = cache_key(audio);
+    ["jpg", "png", "gif", "webp"]
+        .iter()
+        .map(|ext| dir.join(format!("{key}.{ext}")))
+        .find(|p| p.is_file())
+}
+
+/// Stores a downloaded cover for `audio` in `dir`.
+pub fn store_cached(dir: &Path, audio: &Path, data: &[u8]) -> crate::Result<PathBuf> {
+    let ext = image_extension(data).ok_or_else(|| crate::Error::Invalid("not an image".into()))?;
+    fs::create_dir_all(dir)?;
+    let path = dir.join(format!("{}.{ext}", cache_key(audio)));
+    fs::write(&path, data)?;
+    Ok(path)
+}
+
+fn cached(audio: &Path) -> Option<Cover> {
+    let dir = CACHE.read().unwrap_or_else(|e| e.into_inner()).clone()?;
+    let file = cached_file(&dir, audio)?;
+    let data = fs::read(&file).ok()?;
+    Some(Cover {
+        ext: image_extension(&data)?,
+        data,
+        file: Some(file),
+    })
+}
 
 /// Image files next to the audio that DJ and music programs use as album cover.
 const FOLDER_COVERS: [&str; 6] = ["cover", "folder", "front", "album", "Cover", "Folder"];
@@ -21,6 +78,11 @@ pub struct Cover {
 
 /// The cover of the audio file at `audio`, if it has one.
 pub fn find(audio: &Path) -> Option<Cover> {
+    own(audio).or_else(|| cached(audio))
+}
+
+/// Embedded or folder cover (the ones that come with the music), without the download cache.
+pub fn own(audio: &Path) -> Option<Cover> {
     embedded(audio).or_else(|| {
         let file = folder_cover(audio)?;
         let data = fs::read(&file).ok()?;

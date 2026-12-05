@@ -16,6 +16,9 @@ use crate::{Error, Result};
 
 const MB: &str = "https://musicbrainz.org/ws/2";
 const ACOUSTID: &str = "https://api.acoustid.org/v2/lookup";
+const CAA: &str = "https://coverartarchive.org";
+/// Largest cover accepted (bytes).
+const MAX_COVER: u64 = 8 << 20;
 const USER_AGENT: &str = concat!(
     "OpenCrate/",
     env!("CARGO_PKG_VERSION"),
@@ -27,6 +30,7 @@ pub struct Client {
     acoustid_key: Option<String>,
     last_mb: Option<Instant>,
     last_acoustid: Option<Instant>,
+    last_caa: Option<Instant>,
 }
 
 impl Client {
@@ -42,6 +46,7 @@ impl Client {
             acoustid_key: acoustid_key.filter(|k| !k.trim().is_empty()),
             last_mb: None,
             last_acoustid: None,
+            last_caa: None,
         }
     }
 
@@ -93,6 +98,29 @@ impl Client {
         Err(Error::Invalid(
             "MusicBrainz: service busy, try again later".into(),
         ))
+    }
+
+    /// Front cover (500 px) of a release group or release from the Cover Art Archive; `None` when
+    /// it has none. `kind` is `release-group` or `release`.
+    pub fn cover(&mut self, kind: &str, id: &str) -> Result<Option<Vec<u8>>> {
+        // The archive has no fixed rate limit; stay polite anyway.
+        Self::wait(&mut self.last_caa, Duration::from_millis(300));
+        let mut resp = self
+            .agent
+            .get(format!("{CAA}/{kind}/{id}/front-500"))
+            .call()
+            .map_err(http)?;
+        match resp.status().as_u16() {
+            200 => Ok(Some(
+                resp.body_mut()
+                    .with_config()
+                    .limit(MAX_COVER)
+                    .read_to_vec()
+                    .map_err(http)?,
+            )),
+            404 => Ok(None),
+            s => Err(Error::Invalid(format!("Cover Art Archive: HTTP {s}"))),
+        }
     }
 
     /// Recording by MusicBrainz id, with artists, releases and genres.

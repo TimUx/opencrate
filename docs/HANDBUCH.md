@@ -304,6 +304,11 @@ Bibliothek vor.
 - **Wo angezeigt:** im Track-Panel, im Metadaten-Editor und in der Tabellenspalte „Cover“.
 - **Beim Export:** Der CDJ-Stick bekommt die Cover automatisch mit.
 - **Speicherung:** Cover werden nur gelesen, nicht in der Bibliothek gespeichert.
+- **Fehlende Cover laden:** Unter **Tags ergänzen → Fehlende Cover** holt OpenCrate für Tracks ohne
+  Cover das Albumcover aus dem [Cover Art Archive](https://coverartarchive.org). Der Track wird wie
+  bei den Tags über MusicBrainz gesucht; ein Cover gibt es nur bei einem sicheren Treffer (ab 90 %).
+  Die Bilder liegen im Ordner `covers` neben der Bibliothek, Audiodateien und Musikordner bleiben
+  unverändert. Eingebettete Cover und Bilder im Ordner haben immer Vorrang.
 
 ### Tags online ergänzen
 
@@ -580,6 +585,7 @@ opencrate duplicates                             # Duplikate anzeigen; --merge f
 opencrate auto-cues                              # Auto-Cues für alle analysierten Tracks
 opencrate backup                                 # Backup anlegen; --restore <datei> stellt her
 opencrate quality                                # Qualität aller Tracks prüfen; --file <datei>
+opencrate covers                                 # fehlende Cover aus dem Cover Art Archive laden
 opencrate export traktor --out /media/ich/STICK --target-os windows --volume E: \
     --copy-files --playlist "Friday Set"
 opencrate export rekordbox-usb --out /media/ich/STICK --copy-files --playlist "Friday Set"

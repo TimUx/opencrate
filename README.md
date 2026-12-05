@@ -42,8 +42,9 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
   - 8 hot-cue pads with names and colours;
   - memory cues, saved loops and load cue;
   - beat grid nudging, downbeat, ½ / ×2, tap tempo and BPM lock;
-  - a metadata editor, and missing tags completed online from MusicBrainz (AcoustID recognises
-    files without tags by their sound) – reviewed field by field, never written into your files;
+  - a metadata editor for one or many tracks, and missing tags completed online from MusicBrainz
+    (AcoustID recognises files without tags by their sound) – reviewed field by field, never
+    written into your files; missing covers from the Cover Art Archive;
   - undo / redo for every edit.
 - **Analyse:** BPM, beat grid with downbeat, key and waveform, in parallel on all cores, with an
   optional GPU path. Auto cues mark intro, drops, breakdowns and outro on free pads.
@@ -140,6 +141,7 @@ opencrate analyze --library-tracks           # analyse new library tracks (BPM l
 opencrate tags                               # suggest missing tags from MusicBrainz; --apply stores them
 opencrate relocate ~/Music --apply           # find missing files below a folder
 opencrate duplicates                         # list tracks that are in the library twice; --merge
+opencrate covers                             # download missing covers from the Cover Art Archive
 ```
 
 The library lives in `<data dir>/OpenCrate/library.sqlite`:
@@ -218,7 +220,8 @@ OpenCrate builds on the reverse-engineering work of others, credited in detail i
 [docs/FORMATS.md](docs/FORMATS.md):
 - [rekordcrate](https://github.com/Holzhaus/rekordcrate) writes the CDJ database.
 - The Engine DJ schemas come from [libdjinterop](https://github.com/xsco/libdjinterop).
-- [MusicBrainz](https://musicbrainz.org) and [AcoustID](https://acoustid.org) provide the tag data;
+- [MusicBrainz](https://musicbrainz.org) and [AcoustID](https://acoustid.org) provide the tag data,
+  the [Cover Art Archive](https://coverartarchive.org) the covers;
   [rusty-chromaprint](https://github.com/darksv/rusty-chromaprint) computes the fingerprints.
 - [lofty](https://github.com/Serial-ATA/lofty-rs) handles audio tags, and
   [symphonia](https://github.com/pdeljanov/Symphonia) decodes the audio.
