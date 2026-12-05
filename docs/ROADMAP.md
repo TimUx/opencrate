@@ -133,6 +133,6 @@ separately before they are built.
 - ✅ Covers from the Cover Art Archive for tracks without one: release group found via the stored recording id or a sure search match (≥ 0.9), front-500 image cached in `covers/` next to the library (file name = hash of the audio path), used by `cover::find` after embedded and folder covers, so the table, panel and CDJ export get it. Tags view, CLI `opencrate covers`. Verified live
 - ⬜ Write tags into the audio files (explicit opt-in per action)
 - ✅ Watch folders (no file-system watcher, no new dependency): at start-up and every 15 minutes while the app runs, the folders are walked and only files whose path is not in the library are read and imported; their crates are appended to the existing ones (`ImportOptions::append_to_lists`); missing drives are skipped; backup before importing. Settings, CLI `opencrate watch <folders>` for cron
-- ⬜ Export profiles: save an export setup ("Stick for Traktor at Max") and repeat it with one click
+- ✅ Export profiles: all fields of the export view saved under a name in the UI settings; click loads, ▶ loads and exports, deleted lists are dropped on load
 - ⬜ Bring gig cues back: import cues from a used Rekordbox/Engine stick
 - ⏸ Needs a schema decision: smart playlists (rules), energy level and set planner, loudness (EBU R128) / auto gain

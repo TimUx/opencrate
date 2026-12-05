@@ -409,3 +409,21 @@ export interface WatchReport {
   tracks_added: number;
   unavailable: string[];
 }
+
+/** A saved export setup ("stick for Traktor at Max"): the export view's fields. */
+export interface ExportProfile {
+  name: string;
+  format: ExportFormat;
+  outDir: string;
+  targetOs: TargetOs;
+  volume: string;
+  copy: boolean;
+  layout: CopyLayout;
+  rootFolder: string;
+  analysisLock: boolean;
+  mp3Offset: number;
+  tagOriginals: boolean;
+  engineSchema: string;
+  /** Exported lists; empty = whole library. */
+  selection: NodeId[];
+}

@@ -344,5 +344,14 @@
   "settings.watchNow": "Jetzt prüfen",
   "watch.added": "{n} neue Tracks aus den überwachten Ordnern importiert",
   "watch.nothing": "Keine neuen Dateien in den überwachten Ordnern",
-  "watch.unavailable": "Nicht erreichbar: {dirs}"
+  "watch.unavailable": "Nicht erreichbar: {dirs}",
+  "export.profiles": "Profile:",
+  "export.profilesNone": "noch keine",
+  "export.profileName": "Name, z. B. Stick für Traktor bei Max",
+  "export.profileSave": "Als Profil speichern",
+  "export.profileSaved": "Profil „{name}“ gespeichert",
+  "export.profileLoad": "Einstellungen laden",
+  "export.profileRun": "Laden und sofort exportieren",
+  "export.profileDelete": "Profil löschen",
+  "export.profileConfirmDelete": "Profil „{name}“ löschen?"
 }

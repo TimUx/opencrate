@@ -14,6 +14,7 @@ import type {
   NodeId,
   NodeKind,
   Track,
+  ExportProfile,
   FolderLists,
   TrackChange,
   TrackDetail,
@@ -73,6 +74,7 @@ export interface Settings {
   /** Music folders whose new files are imported at start-up and every 15 minutes. */
   watchFolders: string[];
   watchLists: FolderLists;
+  exportProfiles: ExportProfile[];
 }
 
 const SETTINGS_KEY = 'opencrate.settings';
@@ -89,6 +91,7 @@ function loadSettings(): Settings {
     autoCuesAfterAnalysis: false,
     watchFolders: [],
     watchLists: 'tree',
+    exportProfiles: [],
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);

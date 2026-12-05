@@ -9,6 +9,7 @@
     CopyLayout,
     CopyProgress,
     ExportFormat,
+    ExportProfile,
     ExportOptions,
     ExportPreview,
     ExportReport,
@@ -139,6 +140,70 @@
     if (report && !report.cancelled) app.toast(t('export.doneToast'));
   }
 
+  // ---- Profiles ------------------------------------------------------------------------------
+  let profileName = $state('');
+  let activeProfile = $state<string | null>(null);
+
+  function currentProfile(name: string): ExportProfile {
+    return {
+      name,
+      format,
+      outDir,
+      targetOs,
+      volume,
+      copy,
+      layout,
+      rootFolder,
+      analysisLock,
+      mp3Offset,
+      tagOriginals,
+      engineSchema,
+      selection: [...selection],
+    };
+  }
+
+  function saveProfile() {
+    const name = profileName.trim();
+    if (!name) return;
+    const others = app.settings.exportProfiles.filter((p) => p.name !== name);
+    app.settings.exportProfiles = [...others, currentProfile(name)].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    app.saveSettings();
+    activeProfile = name;
+    profileName = '';
+    app.toast(t('export.profileSaved', { name }));
+  }
+
+  function loadProfile(p: ExportProfile) {
+    format = p.format;
+    outDir = p.outDir;
+    targetOs = p.targetOs;
+    volume = p.volume;
+    copy = p.copy;
+    layout = p.layout;
+    rootFolder = p.rootFolder;
+    analysisLock = p.analysisLock;
+    mp3Offset = p.mp3Offset;
+    tagOriginals = p.tagOriginals;
+    engineSchema = p.engineSchema;
+    // Lists deleted since then are dropped.
+    selection = p.selection.filter((id) => app.nodes.some((n) => n.id === id));
+    activeProfile = p.name;
+  }
+
+  function deleteProfile(p: ExportProfile) {
+    if (!confirm(t('export.profileConfirmDelete', { name: p.name }))) return;
+    app.settings.exportProfiles = app.settings.exportProfiles.filter((x) => x.name !== p.name);
+    app.saveSettings();
+    if (activeProfile === p.name) activeProfile = null;
+  }
+
+  async function runProfile(p: ExportProfile) {
+    loadProfile(p);
+    await run();
+  }
+
   const depth = (id: NodeId | null): number => {
     let d = 0;
     for (
@@ -154,6 +219,37 @@
 <div class="view">
   <h1>{t('export.title')}</h1>
   <p class="lead">{t('export.lead')}</p>
+
+  <div class="profiles">
+    <span class="dim">{t('export.profiles')}</span>
+    {#each app.settings.exportProfiles as p (p.name)}
+      <span class="profile" class:on={activeProfile === p.name}>
+        <button class="name" title={t('export.profileLoad')} onclick={() => loadProfile(p)}
+          >{p.name}</button
+        >
+        <button
+          class="icon"
+          title={t('export.profileRun')}
+          disabled={running || !p.outDir}
+          onclick={() => runProfile(p)}>▶</button
+        >
+        <button class="icon" title={t('export.profileDelete')} onclick={() => deleteProfile(p)}
+          >✕</button
+        >
+      </span>
+    {:else}
+      <span class="dim">{t('export.profilesNone')}</span>
+    {/each}
+    <span class="save">
+      <input
+        bind:value={profileName}
+        placeholder={t('export.profileName')}
+        onkeydown={(e) => e.key === 'Enter' && saveProfile()}
+      />
+      <button disabled={!profileName.trim()} onclick={saveProfile}>{t('export.profileSave')}</button
+      >
+    </span>
+  </div>
 
   <div class="formats">
     {#each FORMATS as f (f.id)}
@@ -326,3 +422,45 @@
     <Warnings warnings={report.warnings} />
   {/if}
 </div>
+
+<style>
+  .profiles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .profile {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .profile.on {
+    border-color: var(--accent);
+  }
+  .profile button {
+    border: none;
+    border-radius: 0;
+    background: none;
+    padding: 4px 8px;
+  }
+  .profile .icon {
+    color: var(--text-dim);
+    padding: 4px 6px;
+  }
+  .profile .icon:hover:not(:disabled) {
+    color: var(--text);
+  }
+  .save {
+    display: inline-flex;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .save input {
+    width: 240px;
+  }
+</style>

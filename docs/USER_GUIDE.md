@@ -485,6 +485,11 @@ Hovering over the arrows shows what would be reverted. A message confirms each s
 
 ![Export for Traktor to a USB stick](images/en/08-export.png)
 
+**Profiles:** save an export you need often under a name at the top (e.g. "Stick for Traktor at
+Max") with **Save as profile**. It stores the format, target folder, system, drive, lists and all
+other settings. Clicking the name loads them, **▶** loads and exports right away, **✕** deletes the
+profile.
+
 1. **Choose the format:**
 
    | Format | For | What is written |

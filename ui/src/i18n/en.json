@@ -344,5 +344,14 @@
   "settings.watchNow": "Check now",
   "watch.added": "Imported {n} new tracks from the watch folders",
   "watch.nothing": "No new files in the watch folders",
-  "watch.unavailable": "Not available: {dirs}"
+  "watch.unavailable": "Not available: {dirs}",
+  "export.profiles": "Profiles:",
+  "export.profilesNone": "none yet",
+  "export.profileName": "Name, e.g. Stick for Traktor at Max",
+  "export.profileSave": "Save as profile",
+  "export.profileSaved": "Profile \"{name}\" saved",
+  "export.profileLoad": "Load settings",
+  "export.profileRun": "Load and export right away",
+  "export.profileDelete": "Delete profile",
+  "export.profileConfirmDelete": "Delete profile \"{name}\"?"
 }

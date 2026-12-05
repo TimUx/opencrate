@@ -493,6 +493,11 @@ bestätigt jeden Schritt.
 
 ![Export für Traktor auf einen USB-Stick](images/08-export.png)
 
+**Profile:** Einen Export, den du öfter brauchst, speicherst du oben unter einem Namen (z. B. „Stick
+für Traktor bei Max“) mit **Als Profil speichern**. Gespeichert werden Format, Zielordner, System,
+Laufwerk, Listen und alle anderen Einstellungen. Ein Klick auf den Namen lädt sie, **▶** lädt und
+exportiert sofort, **✕** löscht das Profil.
+
 1. **Format wählen:**
 
    | Format | Für | Was geschrieben wird |
