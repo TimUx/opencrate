@@ -257,6 +257,9 @@ pub struct Node {
     pub name: String,
     pub kind: NodeKind,
     pub position: i64,
+    /// A smart playlist: its tracks follow rules (`smart.rs`) and are not edited by hand.
+    #[serde(default)]
+    pub smart: bool,
 }
 
 /// Origin of a track in another application.

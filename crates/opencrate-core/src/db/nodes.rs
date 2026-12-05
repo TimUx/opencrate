@@ -7,6 +7,10 @@ use super::Library;
 use crate::model::{Node, NodeId, NodeKind, TrackId};
 use crate::{Error, Result};
 
+/// Columns read by `node_from_row` (table alias `n`).
+const COLUMNS: &str = "n.id, n.parent_id, n.name, n.kind, n.position, \
+     EXISTS (SELECT 1 FROM smart_rules s WHERE s.node_id = n.id)";
+
 fn node_from_row(r: &Row<'_>) -> rusqlite::Result<Node> {
     let kind: String = r.get(3)?;
     Ok(Node {
@@ -21,6 +25,7 @@ fn node_from_row(r: &Row<'_>) -> rusqlite::Result<Node> {
             )
         })?,
         position: r.get(4)?,
+        smart: r.get(5)?,
     })
 }
 
@@ -29,7 +34,7 @@ impl Library {
         Ok(self
             .conn
             .query_row(
-                "SELECT id, parent_id, name, kind, position FROM nodes WHERE id = ?1",
+                &format!("SELECT {COLUMNS} FROM nodes n WHERE n.id = ?1"),
                 [id],
                 node_from_row,
             )
@@ -42,10 +47,9 @@ impl Library {
 
     /// Children of `parent` (`None` = top level) in display order.
     pub fn child_nodes(&self, parent: Option<NodeId>) -> Result<Vec<Node>> {
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT id, parent_id, name, kind, position FROM nodes
-             WHERE parent_id IS ?1 ORDER BY position, id",
-        )?;
+        let mut stmt = self.conn.prepare_cached(&format!(
+            "SELECT {COLUMNS} FROM nodes n WHERE n.parent_id IS ?1 ORDER BY n.position, n.id"
+        ))?;
         let rows = stmt.query_map([parent], node_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -61,7 +65,8 @@ impl Library {
         Ok(out)
     }
 
-    /// Finds a direct child of `parent` by name and kind (used by importers to merge).
+    /// Finds a direct child of `parent` by name and kind (used by importers to merge). Smart
+    /// playlists are left out: their tracks come from their rules.
     pub fn find_child_node(
         &self,
         parent: Option<NodeId>,
@@ -71,8 +76,12 @@ impl Library {
         Ok(self
             .conn
             .query_row(
-                "SELECT id, parent_id, name, kind, position FROM nodes
-                 WHERE parent_id IS ?1 AND name = ?2 AND kind = ?3 ORDER BY position LIMIT 1",
+                &format!(
+                    "SELECT {COLUMNS} FROM nodes n
+                     WHERE n.parent_id IS ?1 AND n.name = ?2 AND n.kind = ?3
+                       AND n.id NOT IN (SELECT node_id FROM smart_rules)
+                     ORDER BY n.position LIMIT 1"
+                ),
                 params![parent, name, kind.as_str()],
                 node_from_row,
             )
@@ -205,13 +214,54 @@ impl Library {
         self.set_node_tracks(id, &list)
     }
 
+    /// Rules of a smart playlist (JSON, see `smart.rs`); `None` for other nodes.
+    pub fn smart_rules_json(&self, id: NodeId) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT rules FROM smart_rules WHERE node_id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Makes a playlist smart (or changes its rules).
+    pub fn set_smart_rules_json(&self, id: NodeId, rules: &str) -> Result<()> {
+        if self.require_node(id)?.kind != NodeKind::Playlist {
+            return Err(Error::Invalid(format!("node {id} is not a playlist")));
+        }
+        self.conn.execute(
+            "INSERT INTO smart_rules (node_id, rules) VALUES (?1, ?2)
+             ON CONFLICT (node_id) DO UPDATE SET rules = excluded.rules",
+            params![id, rules],
+        )?;
+        Ok(())
+    }
+
+    /// Turns a smart playlist into a normal one; its current tracks stay.
+    pub fn remove_smart_rules(&self, id: NodeId) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM smart_rules WHERE node_id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// All smart playlists with their rules, in creation order.
+    pub fn all_smart_rules_json(&self) -> Result<Vec<(NodeId, String)>> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT node_id, rules FROM smart_rules ORDER BY node_id")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Playlists and crates that contain the track.
     pub fn nodes_containing(&self, track: TrackId) -> Result<Vec<Node>> {
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT DISTINCT n.id, n.parent_id, n.name, n.kind, n.position
+        let mut stmt = self.conn.prepare_cached(&format!(
+            "SELECT DISTINCT {COLUMNS}
              FROM nodes n JOIN node_tracks nt ON nt.node_id = n.id
-             WHERE nt.track_id = ?1 ORDER BY n.name",
-        )?;
+             WHERE nt.track_id = ?1 ORDER BY n.name"
+        ))?;
         let rows = stmt.query_map([track], node_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }

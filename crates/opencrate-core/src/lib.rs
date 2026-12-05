@@ -21,6 +21,7 @@ pub mod key;
 pub mod model;
 pub mod quality;
 pub mod relocate;
+pub mod smart;
 pub mod tagging;
 pub mod tagwrite;
 pub mod watch;

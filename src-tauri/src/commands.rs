@@ -25,6 +25,7 @@ use opencrate_core::model::{
 };
 use opencrate_core::quality::{self, QualityReport};
 use opencrate_core::relocate::{self, Move, Relocation};
+use opencrate_core::smart::{self, SmartRules};
 use opencrate_core::tagging::covers::CoverReport;
 use opencrate_core::tagging::{self, LookupOptions, TagUpdate, TrackMatches};
 use opencrate_core::tagwrite::{self, FileChanges, WriteReport};
@@ -55,8 +56,13 @@ impl AppState {
             std::fs::create_dir_all(dir)?;
         }
         opencrate_core::cover::set_cache_dir(opencrate_core::cover::cache_dir_for(&path));
+        let lib = Library::open(&path)?;
+        // Rules such as "added in the last 30 days" change with time.
+        if let Err(e) = smart::refresh_all(&lib) {
+            tracing::warn!("refreshing smart playlists failed: {e}");
+        }
         Ok(Self {
-            lib: Mutex::new(Library::open(&path)?),
+            lib: Mutex::new(lib),
             path,
             job: Mutex::new(None),
             pending_import: Mutex::new(None),
@@ -98,12 +104,23 @@ impl AppState {
         f: impl FnOnce(&Library) -> opencrate_core::Result<T>,
     ) -> CmdResult<T> {
         let lib = self.lib();
-        self.history().record(&lib, action, key, f).map_err(err)
+        // Smart playlists follow in the same undo step.
+        self.history()
+            .record(&lib, action, key, |lib| {
+                let out = f(lib)?;
+                smart::refresh_all(lib)?;
+                Ok(out)
+            })
+            .map_err(err)
     }
 
     /// Forgets the undo history after changes that are not undoable (imports, analysis).
+    /// Smart playlists are brought up to date first.
     fn clear_history(&self) {
         let lib = self.lib();
+        if let Err(e) = smart::refresh_all(&lib) {
+            tracing::warn!("refreshing smart playlists failed: {e}");
+        }
         if let Err(e) = self.history().clear(&lib) {
             tracing::warn!("clearing the undo history failed: {e}");
         }
@@ -234,6 +251,7 @@ pub fn add_tracks_to_node(
     tracks: Vec<TrackId>,
 ) -> CmdResult<()> {
     state.edit("add_tracks_to_node", None, |lib| {
+        by_hand(lib, id)?;
         lib.add_tracks_to_node(id, &tracks)
     })
 }
@@ -245,6 +263,7 @@ pub fn remove_tracks_from_node(
     tracks: Vec<TrackId>,
 ) -> CmdResult<()> {
     state.edit("remove_tracks_from_node", None, |lib| {
+        by_hand(lib, id)?;
         lib.remove_tracks_from_node(id, &tracks)
     })
 }
@@ -256,7 +275,61 @@ pub fn set_node_tracks(
     tracks: Vec<TrackId>,
 ) -> CmdResult<()> {
     state.edit("set_node_tracks", None, |lib| {
+        by_hand(lib, id)?;
         lib.set_node_tracks(id, &tracks)
+    })
+}
+
+/// Smart playlists get their tracks from their rules only.
+fn by_hand(lib: &Library, id: NodeId) -> opencrate_core::Result<()> {
+    if lib.smart_rules_json(id)?.is_some() {
+        return Err(opencrate_core::Error::Invalid(
+            "this is a smart playlist: change its rules instead".into(),
+        ));
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Smart playlists
+
+#[tauri::command]
+pub fn smart_rules(state: State<'_, AppState>, id: NodeId) -> CmdResult<Option<SmartRules>> {
+    smart::rules(&state.lib(), id).map_err(err)
+}
+
+/// Number of tracks the rules select now.
+#[tauri::command]
+pub fn smart_preview(state: State<'_, AppState>, rules: SmartRules) -> CmdResult<usize> {
+    smart::preview(&state.lib(), &rules)
+        .map(|l| l.len())
+        .map_err(err)
+}
+
+#[tauri::command]
+pub fn smart_create(
+    state: State<'_, AppState>,
+    parent: Option<NodeId>,
+    name: String,
+    rules: SmartRules,
+) -> CmdResult<NodeId> {
+    state.edit("create_smart_playlist", None, |lib| {
+        smart::create(lib, parent, &name, &rules)
+    })
+}
+
+#[tauri::command]
+pub fn smart_update(state: State<'_, AppState>, id: NodeId, rules: SmartRules) -> CmdResult<()> {
+    state.edit("edit_smart_playlist", Some(id), |lib| {
+        smart::set_rules(lib, id, &rules)
+    })
+}
+
+/// Turns a smart playlist into a normal playlist with its current tracks.
+#[tauri::command]
+pub fn smart_detach(state: State<'_, AppState>, id: NodeId) -> CmdResult<()> {
+    state.edit("detach_smart_playlist", None, |lib| {
+        lib.remove_smart_rules(id)
     })
 }
 
