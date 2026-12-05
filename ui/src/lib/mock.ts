@@ -12,6 +12,8 @@ import type {
   TagCandidate,
   TagField,
   TagsProgress,
+  RelocateProgress,
+  Relocation,
   Track,
   TrackId,
   TrackMatches,
@@ -216,6 +218,7 @@ export function createMockBackend(): Backend {
   let nextCue = 100_000;
   const analysisListeners = new Set<(p: AnalysisProgress) => void>();
   const tagsListeners = new Set<(p: TagsProgress) => void>();
+  const relocateListeners = new Set<(p: RelocateProgress) => void>();
   /** Like the core: suggest fields that are empty and would get a value. */
   const fill = (t: Track, c: TagCandidate): TagField[] => {
     const f: TagField[] = [];
@@ -602,6 +605,48 @@ export function createMockBackend(): Backend {
         if (JSON.stringify(t) !== before) n++;
       }
       return n;
+    },
+    missingRefresh: async () => {
+      await sleep(300);
+      return db.tracks.filter((t) => t.missing).length;
+    },
+    relocateSearch: async (folder, ids) => {
+      cancelled = false;
+      const missing = db.tracks.filter((t) => t.missing && (!ids.length || ids.includes(t.id)));
+      const out: Relocation[] = [];
+      for (const [i, t] of missing.entries()) {
+        if (cancelled) break;
+        relocateListeners.forEach((cb) => cb({ files: 1840, done: i, total: missing.length }));
+        await sleep(150);
+        if (i === missing.length - 1) continue; // one stays missing
+        const name = t.path.split('/').pop()!;
+        const reasons = ['name_and_size', 'name', 'size', 'tags'] as const;
+        const reason = reasons[i % reasons.length];
+        out.push({
+          track_id: t.id,
+          old_path: t.path,
+          new_path:
+            reason === 'size' || reason === 'tags'
+              ? `${folder}/${t.genre}/${String(i + 1).padStart(2, '0')} ${name}`
+              : `${folder}/${t.genre}/${name}`,
+          reason,
+          alternatives: i === 1 ? [`${folder}/Old/${name}`] : [],
+        });
+      }
+      return out;
+    },
+    relocateApply: async (moves) => {
+      edit('relocate');
+      for (const m of moves) {
+        const t = track(m.track_id);
+        t.path = m.path;
+        t.missing = false;
+      }
+      return moves.length;
+    },
+    onRelocateProgress: async (cb) => {
+      relocateListeners.add(cb);
+      return () => relocateListeners.delete(cb);
     },
     onTagsProgress: async (cb) => {
       tagsListeners.add(cb);

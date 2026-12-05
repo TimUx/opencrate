@@ -43,6 +43,14 @@ pub fn is_audio_file(path: &Path) -> bool {
         .is_some_and(|e| AUDIO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
+/// All audio files below `root`, in import order (hidden entries and folder links skipped).
+pub fn audio_files(root: &Path) -> Vec<PathBuf> {
+    let mut warnings = Vec::new();
+    let mut out = Vec::new();
+    scan(root, "", &mut warnings).collect(&mut out);
+    out
+}
+
 /// Reads all audio files below `root` (or `root` itself when it is a file).
 pub fn read(root: &Path, lists: FolderLists) -> Result<ImportedLibrary> {
     let mut out = ImportedLibrary {

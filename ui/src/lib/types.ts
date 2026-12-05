@@ -296,3 +296,26 @@ export interface TagUpdate {
   year: number | null;
   track_no: number | null;
 }
+
+// ---- Missing files
+
+export type MatchReason = 'name_and_size' | 'name' | 'size' | 'tags';
+
+export interface Relocation {
+  track_id: TrackId;
+  old_path: string;
+  new_path: string;
+  reason: MatchReason;
+  alternatives: string[];
+}
+
+export interface Move {
+  track_id: TrackId;
+  path: string;
+}
+
+export interface RelocateProgress {
+  files: number;
+  done: number;
+  total: number;
+}

@@ -20,7 +20,8 @@ import type {
   WaveformData,
 } from './types';
 
-export type View = 'library' | 'import' | 'export' | 'analyze' | 'tags' | 'settings';
+export type View = 'library' | 'import' | 'export' | 'analyze' | 'tags' | 'tools' | 'settings';
+export type ToolsTab = 'missing' | 'duplicates' | 'quality' | 'backups';
 
 export type ColumnId =
   | 'index'
@@ -120,6 +121,8 @@ class AppState {
   busy = $state(false);
   /** Tracks handed to the analysis view from the table's context menu. */
   analyzeQueue = $state<{ ids: TrackId[]; overwrite: boolean } | null>(null);
+  /** Open section of the tools view. */
+  toolsTab = $state<ToolsTab>('missing');
   /** Tracks handed to the tag view from the table's context menu. */
   tagsQueue = $state<TrackId[] | null>(null);
   /** Preselected lists for the export view ("Export this playlist"). */

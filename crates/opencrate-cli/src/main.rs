@@ -12,7 +12,7 @@ use opencrate_core::export::{self, CopyLayout, ExportOptions, PathMap};
 use opencrate_core::import::{self, ImportOptions, ImportedLibrary, Warning};
 use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::model::NodeId;
-use opencrate_core::{Library, compute, tagging};
+use opencrate_core::{Library, compute, relocate, tagging};
 
 #[derive(Parser)]
 #[command(
@@ -165,6 +165,16 @@ enum Command {
         /// register one for free at https://acoustid.org/new-application
         #[arg(long)]
         acoustid_key: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find moved or renamed audio files of missing tracks below a folder
+    Relocate {
+        /// Folder to search (sub-folders included)
+        folder: PathBuf,
+        /// Store the new paths; without it they are only printed
+        #[arg(long)]
+        apply: bool,
         #[arg(long)]
         json: bool,
     },
@@ -404,6 +414,14 @@ fn main() -> Result<()> {
                 opts.m3u_relative = Some(false);
             }
             export_cmd(&lib, &opts, dry_run, json)?
+        }
+        Command::Relocate {
+            folder,
+            apply,
+            json,
+        } => {
+            let lib = Library::open(library_path(cli.library)?)?;
+            relocate_cmd(&lib, &folder, apply, json)?;
         }
         Command::Tags {
             ids,
@@ -728,6 +746,59 @@ fn analyze_library(
             report.key_set,
             report.skipped_locked,
             report.failed.len()
+        );
+    }
+    Ok(())
+}
+
+fn relocate_cmd(lib: &Library, folder: &std::path::Path, apply: bool, json: bool) -> Result<()> {
+    let missing = relocate::refresh_missing(lib)?;
+    if !json {
+        eprintln!(
+            "{missing} tracks are missing; searching {} …",
+            folder.display()
+        );
+    }
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let found = relocate::search(lib, &[], folder, &cancel, &mut |_| {})?;
+    let moved = if apply {
+        let moves: Vec<relocate::Move> = found
+            .iter()
+            .map(|r| relocate::Move {
+                track_id: r.track_id,
+                path: r.new_path.clone(),
+            })
+            .collect();
+        relocate::apply(lib, &moves)?
+    } else {
+        0
+    };
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "missing": missing,
+                "found": found,
+                "moved": apply.then_some(moved),
+            }))?
+        );
+        return Ok(());
+    }
+    for r in &found {
+        println!(
+            "#{} [{:?}] {}\n    → {}",
+            r.track_id, r.reason, r.old_path, r.new_path
+        );
+        for a in &r.alternatives {
+            println!("      also: {a}");
+        }
+    }
+    if apply {
+        println!("Moved:     {moved} of {missing} missing tracks");
+    } else {
+        println!(
+            "Found:     {} of {missing} missing tracks – run again with --apply to store the paths",
+            found.len()
         );
     }
     Ok(())

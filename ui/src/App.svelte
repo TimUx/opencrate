@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import AnalyzeView from './components/AnalyzeView.svelte';
   import TagsView from './components/TagsView.svelte';
+  import ToolsView from './components/ToolsView.svelte';
   import ExportView from './components/ExportView.svelte';
   import ImportView from './components/ImportView.svelte';
   import MetaEditor from './components/MetaEditor.svelte';
@@ -100,6 +101,8 @@
       <AnalyzeView />
     {:else if app.view === 'tags'}
       <TagsView />
+    {:else if app.view === 'tools'}
+      <ToolsView />
     {:else}
       <SettingsView />
     {/if}
@@ -123,8 +126,12 @@
           lists: app.stats.playlists + app.stats.crates,
         })}</span
       >
-      {#if app.stats.missing}<span class="warn"
-          >⚠ {t('status.missingCount', { n: app.stats.missing })}</span
+      {#if app.stats.missing}<button
+          class="warn unstyled"
+          onclick={() => {
+            app.toolsTab = 'missing';
+            app.view = 'tools';
+          }}>⚠ {t('status.missingCount', { n: app.stats.missing })}</button
         >{/if}
     {/if}
     <span class="undo">
@@ -206,6 +213,14 @@
   }
   .warn {
     color: #ffb347;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  .warn:hover {
+    text-decoration: underline;
   }
   .undo button {
     background: none;

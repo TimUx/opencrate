@@ -19,6 +19,7 @@ use opencrate_core::key::{Key, KeyNotation};
 use opencrate_core::model::{
     BeatMarker, Cue, LibraryStats, Node, NodeId, NodeKind, Track, TrackId,
 };
+use opencrate_core::relocate::{self, Move, Relocation};
 use opencrate_core::tagging::{self, LookupOptions, TagUpdate, TrackMatches};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -621,6 +622,51 @@ pub async fn tags_lookup<R: Runtime>(
 #[tauri::command]
 pub fn tags_apply(state: State<'_, AppState>, updates: Vec<TagUpdate>) -> CmdResult<usize> {
     state.edit("tags_apply", None, |lib| tagging::apply(lib, &updates))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Missing files
+
+/// Checks every track's file and updates the missing flags. Returns the number missing.
+#[tauri::command]
+pub async fn missing_refresh(state: State<'_, AppState>) -> CmdResult<usize> {
+    let path = state.path.clone();
+    let n = tauri::async_runtime::spawn_blocking(move || {
+        relocate::refresh_missing(&Library::open(&path)?)
+    })
+    .await
+    .map_err(err)?
+    .map_err(err)?;
+    // The flags were written through another connection.
+    state.clear_history();
+    Ok(n)
+}
+
+/// Looks for the missing tracks (all when `tracks` is empty) below `folder`; changes nothing.
+#[tauri::command]
+pub async fn relocate_search<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    folder: PathBuf,
+    tracks: Vec<TrackId>,
+) -> CmdResult<Vec<Relocation>> {
+    let cancel = state.start_job()?;
+    let path = state.path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let lib = Library::open(&path)?;
+        relocate::search(&lib, &tracks, &folder, &cancel, &mut |p| {
+            let _ = app.emit("relocate-progress", p);
+        })
+    })
+    .await;
+    state.end_job();
+    result.map_err(err)?.map_err(err)
+}
+
+/// Stores the accepted new paths (one undo step). Returns the number of tracks moved.
+#[tauri::command]
+pub fn relocate_apply(state: State<'_, AppState>, moves: Vec<Move>) -> CmdResult<usize> {
+    state.edit("relocate", None, |lib| relocate::apply(lib, &moves))
 }
 
 /// Default library location (same as the CLI), falling back to the app data folder.

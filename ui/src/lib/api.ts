@@ -22,9 +22,12 @@ import type {
   ImportPreview,
   ImportReport,
   LibraryStats,
+  Move,
   Node,
   NodeId,
   NodeKind,
+  RelocateProgress,
+  Relocation,
   TagsProgress,
   TagsRequest,
   TagUpdate,
@@ -73,6 +76,11 @@ export interface Backend {
   tagsLookup(request: TagsRequest): Promise<TrackMatches[]>;
   tagsApply(updates: TagUpdate[]): Promise<number>;
   onTagsProgress(cb: (p: TagsProgress) => void): Promise<UnlistenFn>;
+  /** Re-checks all files; returns the number of missing tracks. */
+  missingRefresh(): Promise<number>;
+  relocateSearch(folder: string, tracks: TrackId[]): Promise<Relocation[]>;
+  relocateApply(moves: Move[]): Promise<number>;
+  onRelocateProgress(cb: (p: RelocateProgress) => void): Promise<UnlistenFn>;
   onAnalysisProgress(cb: (p: AnalysisProgress) => void): Promise<UnlistenFn>;
   onExportProgress(cb: (p: CopyProgress) => void): Promise<UnlistenFn>;
   /** URL the `<audio>` element can play, or null. */
@@ -133,6 +141,10 @@ function createTauriBackend(): Backend {
     tagsLookup: (request) => call('tags_lookup', { request }),
     tagsApply: (updates) => call('tags_apply', { updates }),
     onTagsProgress: (cb) => listen<TagsProgress>('tags-progress', (e) => cb(e.payload)),
+    missingRefresh: () => call('missing_refresh'),
+    relocateSearch: (folder, tracks) => call('relocate_search', { folder, tracks }),
+    relocateApply: (moves) => call('relocate_apply', { moves }),
+    onRelocateProgress: (cb) => listen<RelocateProgress>('relocate-progress', (e) => cb(e.payload)),
     onAnalysisProgress: (cb) => listen<AnalysisProgress>('analysis-progress', (e) => cb(e.payload)),
     onExportProgress: (cb) => listen<CopyProgress>('export-progress', (e) => cb(e.payload)),
     audioUrl: (path) => convertFileSrc(path),
@@ -165,6 +177,7 @@ const EDITS = [
   'importApply',
   'analyzeTracks',
   'tagsApply',
+  'relocateApply',
 ] as const satisfies (keyof Backend)[];
 
 let editListener: (() => void) | null = null;
