@@ -97,7 +97,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ open · ⏸ deferred
   - Identifier changed to `org.opencrate.desktop`, because a `.app` suffix conflicts on macOS.
   - The deb depends on the GStreamer plugins needed for playback.
   - macOS 11 is the minimum.
-- ⬜ First real run on GitHub (needs the remote repository).
+- ✅ First real runs on GitHub: v0.1.0 and v0.2.0 published with installers for all three systems (the publish step now refuses releases without them).
 - ⬜ Code signing (macOS notarisation, Windows Authenticode) and auto-update.
 
 ## Phase 8 – More formats 🚧
