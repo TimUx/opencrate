@@ -228,6 +228,26 @@ Ein **Rechtsklick** auf Tracks öffnet ein Menü mit diesen Punkten:
 | Löschen | Rechtsklick → Löschen. Löscht die Liste mit allem darin, die Tracks bleiben in der Sammlung. Lässt sich rückgängig machen. |
 | Exportieren | Rechtsklick → Exportieren … öffnet den Export mit dieser Liste |
 
+### Smart-Playlists
+
+![Regeln einer Smart-Playlist](images/15-smart-playlist.png)
+
+Eine Smart-Playlist (✦) füllt sich selbst nach Regeln, z. B. „Genre enthält House, BPM 120–126,
+mindestens drei Sterne“. Rechtsklick im Baum → **Neue Smart-Playlist …**
+
+- **Regeln:** Text (Genre, Artist, Titel, Album, Kommentar, Dateipfad: enthält / enthält nicht /
+  ist / ist nicht), BPM, Tonart (eine oder mehrere), Bewertung, Jahr, Länge, in den letzten N Tagen
+  hinzugefügt, Farbe, in einer anderen Liste (oder nicht), analysiert ja/nein.
+- **Alle Regeln** oder **mindestens eine Regel** müssen passen. Ohne Regel passen alle Tracks.
+- **Sortieren** nach Artist, Titel, BPM, Tonart (Camelot-Reihenfolge), Bewertung, Jahr,
+  Hinzugefügt oder Länge; **höchstens** begrenzt die Anzahl.
+- Unten im Dialog steht laufend, wie viele Tracks passen.
+
+Die Liste aktualisiert sich nach jeder Änderung in der Bibliothek, nach Importen und Analysen und
+beim Start. Tracks lassen sich nicht von Hand hinzufügen oder entfernen. Beim Export wird sie zu
+einer normalen Playlist mit den Tracks von diesem Moment. **In normale Playlist umwandeln** behält
+die aktuellen Tracks und macht sie wieder von Hand bearbeitbar.
+
 ## 7. Track-Panel
 
 ![Track-Panel](images/02-track-panel.png)

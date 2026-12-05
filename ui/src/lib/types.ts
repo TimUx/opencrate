@@ -58,6 +58,35 @@ export interface Node {
   name: string;
   kind: NodeKind;
   position: number;
+  /** Smart playlist: tracks follow rules, not edited by hand. */
+  smart?: boolean;
+}
+
+export type TextField = 'artist' | 'title' | 'album' | 'genre' | 'comment' | 'path';
+export type TextOp = 'contains' | 'not_contains' | 'is' | 'is_not';
+export type SortBy =
+  'artist' | 'title' | 'bpm' | 'key' | 'rating' | 'year' | 'date_added' | 'duration';
+
+/** One rule of a smart playlist. Ranges are inclusive, `null` = open. */
+export type Condition =
+  | { type: 'text'; field: TextField; op: TextOp; value: string }
+  | { type: 'bpm'; min: number | null; max: number | null }
+  | { type: 'key'; keys: number[] }
+  | { type: 'rating'; min: number }
+  | { type: 'year'; min: number | null; max: number | null }
+  | { type: 'duration'; min: number | null; max: number | null }
+  | { type: 'added'; days: number }
+  | { type: 'color'; color: number | null }
+  | { type: 'list'; node: NodeId; not: boolean }
+  | { type: 'analyzed'; value: boolean };
+
+export interface SmartRules {
+  /** true: every condition must hold; false: at least one. */
+  match_all: boolean;
+  conditions: Condition[];
+  sort: SortBy;
+  descending: boolean;
+  limit: number | null;
 }
 
 export interface LibraryStats {

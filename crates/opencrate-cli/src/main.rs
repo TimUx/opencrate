@@ -460,6 +460,8 @@ fn main() -> Result<()> {
             json,
         } => {
             let lib = Library::open(library_path(cli.library)?)?;
+            // Rules such as "added in the last 30 days" change with time.
+            opencrate_core::smart::refresh_all(&lib)?;
             let mut opts = ExportOptions::new(format.into(), out);
             if let Some(os) = target_os {
                 opts.target_os = os.into();

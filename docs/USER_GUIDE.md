@@ -226,6 +226,26 @@ Above the table:
 | Delete | Right-click → Delete. Deletes the list with everything inside; the tracks stay in the collection. Can be undone. |
 | Export | Right-click → Export … opens the export with this list |
 
+### Smart playlists
+
+![Rules of a smart playlist](images/en/15-smart-playlist.png)
+
+A smart playlist (✦) fills itself by rules, e.g. "genre contains House, BPM 120–126, at least three
+stars". Right-click in the tree → **New smart playlist …**
+
+- **Rules:** text (genre, artist, title, album, comment, file path: contains / does not contain /
+  is / is not), BPM, key (one or more), rating, year, length, added in the last N days, colour, in
+  another list (or not), analysed yes/no.
+- **All rules** or **at least one rule** must match. Without rules, all tracks match.
+- **Sort** by artist, title, BPM, key (Camelot order), rating, year, date added or length; **at
+  most** limits the number.
+- The bottom of the dialog shows how many tracks match right now.
+
+The list updates after every change to the library, after imports and analyses, and at start-up.
+Tracks cannot be added or removed by hand. An export writes it as a normal playlist with the tracks
+of that moment. **Turn into a normal playlist** keeps the current tracks and makes them editable
+again.
+
 ## 7. Track panel
 
 ![Track panel](images/en/02-track-panel.png)

@@ -36,6 +36,7 @@ const TEXT = {
     checkAll: "Alle Tracks prüfen",
     gigcues: "Gig-Cues",
     chooseStick: "Stick wählen",
+    editRules: "Regeln bearbeiten",
   },
   en: {
     read: "Read file",
@@ -53,6 +54,7 @@ const TEXT = {
     checkAll: "Check all tracks",
     gigcues: "Gig cues",
     chooseStick: "Choose stick",
+    editRules: "Edit rules",
   },
 }[LANG];
 const NAMES = {
@@ -329,6 +331,18 @@ try {
     await sleep(300);
   }`);
   await shot("14-gig-cues");
+
+  // Smart playlist with its rule editor (demo list "House 120–126").
+  await fresh();
+  await run(`async () => {
+    const node = byText('.tree .node', 'House 120');
+    await click(node, 500);
+    const r = node.getBoundingClientRect();
+    node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 }));
+    await sleep(250);
+    await click(byText('.menu button, [role=menuitem]', '${TEXT.editRules}'), 600);
+  }`);
+  await shot("15-smart-playlist");
 
   ws.close();
 } finally {

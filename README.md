@@ -51,6 +51,8 @@ and play them in **Traktor Pro 4** on a friend's computer, with the cues still w
   optional GPU path. Auto cues mark intro, drops, breakdowns and outro on free pads.
 - **Clean up:** find moved or renamed files again, merge tracks that are in the library twice, spot
   fake-quality, clipping or broken files, and restore one of the automatic daily backups.
+- **Smart playlists:** lists that fill themselves by rules (genre, BPM, key, rating, date added …)
+  and are exported as normal playlists.
 - **Gig cues:** take the cues you set on CDJs/XDJs or Engine DJ players back from the played stick.
 - **Export:**
 

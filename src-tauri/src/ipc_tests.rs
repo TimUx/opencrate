@@ -635,3 +635,65 @@ fn gig_cues_are_one_undo_step() {
     assert_eq!(h.call("undo", json!({}))["action"], "gig_cues");
     assert_eq!(h.call("track_detail", json!({ "id": id }))["cues"], before);
 }
+
+#[test]
+fn smart_playlists_follow_edits_in_the_same_undo_step() {
+    let h = harness();
+    import_fixtures(&h);
+    let rules = json!({ "conditions": [{ "type": "rating", "min": 5 }] });
+    let id = h.call(
+        "smart_create",
+        json!({ "parent": null, "name": "Top", "rules": rules }),
+    );
+    let before = h
+        .call("node_tracks", json!({ "id": id }))
+        .as_array()
+        .unwrap()
+        .len();
+    assert!(
+        h.call("list_nodes", json!({}))
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n["id"] == id && n["smart"] == true)
+    );
+    assert_eq!(h.call("smart_preview", json!({ "rules": rules })), before);
+
+    // Rating a track 5 stars puts it into the list; undo takes both back.
+    let tracks = h.call("list_tracks", json!({}));
+    let mut t = tracks
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["rating"].as_i64() != Some(5))
+        .unwrap()
+        .clone();
+    t["rating"] = json!(5);
+    h.call("update_track", json!({ "track": t }));
+    assert_eq!(
+        h.call("node_tracks", json!({ "id": id }))
+            .as_array()
+            .unwrap()
+            .len(),
+        before + 1
+    );
+    h.call("undo", json!({}));
+    assert_eq!(
+        h.call("node_tracks", json!({ "id": id }))
+            .as_array()
+            .unwrap()
+            .len(),
+        before
+    );
+
+    // Tracks are not added by hand.
+    assert!(
+        h.raw(
+            "add_tracks_to_node",
+            json!({ "id": id, "tracks": [t["id"]] })
+        )
+        .is_err()
+    );
+    h.call("smart_detach", json!({ "id": id }));
+    assert_eq!(h.call("smart_rules", json!({ "id": id })), Value::Null);
+}

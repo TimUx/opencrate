@@ -6,6 +6,7 @@ import type {
   AnalysisProgress,
   BackupInfo,
   BeatMarker,
+  Condition,
   CopyProgress,
   CoverProgress,
   Cue,
@@ -16,6 +17,7 @@ import type {
   QualityProgress,
   RelocateProgress,
   Relocation,
+  SmartRules,
   TagCandidate,
   TagField,
   TagsProgress,
@@ -174,14 +176,31 @@ function buildLibrary() {
     { id: 4, parent_id: null, name: 'Peak Time', kind: 'crate', position: 1 },
     { id: 5, parent_id: null, name: 'Mixxx', kind: 'folder', position: 2 },
     { id: 6, parent_id: 5, name: 'Late Night', kind: 'playlist', position: 0 },
+    { id: 7, parent_id: null, name: 'House 120–126', kind: 'playlist', position: 3, smart: true },
   ];
+  const smart = new Map<NodeId, SmartRules>([
+    [
+      7,
+      {
+        match_all: true,
+        conditions: [
+          { type: 'text', field: 'genre', op: 'contains', value: 'house' },
+          { type: 'bpm', min: 120, max: 126 },
+          { type: 'rating', min: 3 },
+        ],
+        sort: 'bpm',
+        descending: false,
+        limit: null,
+      },
+    ],
+  ]);
   const members = new Map<NodeId, TrackId[]>([
     [2, [12, 5, 77, 31, 8, 140, 91, 23]],
     [3, [3, 4, 18, 66, 102]],
     [4, [5, 8, 40, 41, 42, 120, 130]],
     [6, [200, 201, 7, 242]],
   ]);
-  return { tracks, cues, grids, nodes, members };
+  return { tracks, cues, grids, nodes, members, smart };
 }
 
 function demoWaveform(id: TrackId, duration: number): WaveformData {
@@ -301,6 +320,71 @@ export function createMockBackend(): Backend {
     return { action: s.action, history: history() };
   };
 
+  /** Mirror of `smart.rs`: the tracks the rules select, in their order. */
+  const select = (rules: SmartRules): TrackId[] => {
+    const now = Date.now() / 1000;
+    const range = (v: number | null, min: number | null, max: number | null) =>
+      v !== null && (min === null || v >= min) && (max === null || v <= max);
+    const ok = (t: Track, c: Condition): boolean => {
+      switch (c.type) {
+        case 'text': {
+          const have = String(t[c.field] ?? '').toLowerCase();
+          const want = c.value.trim().toLowerCase();
+          return c.op === 'contains'
+            ? have.includes(want)
+            : c.op === 'not_contains'
+              ? !have.includes(want)
+              : c.op === 'is'
+                ? have.trim() === want
+                : have.trim() !== want;
+        }
+        case 'bpm':
+          return range(t.bpm, c.min, c.max);
+        case 'key':
+          return t.key !== null && c.keys.includes(t.key);
+        case 'rating':
+          return t.rating >= c.min;
+        case 'year':
+          return range(t.year, c.min, c.max);
+        case 'duration':
+          return range(t.duration_sec, c.min, c.max);
+        case 'added':
+          return t.date_added >= now - c.days * 86400;
+        case 'color':
+          return t.color === c.color;
+        case 'list':
+          return (db.members.get(c.node) ?? []).includes(t.id) !== c.not;
+        case 'analyzed':
+          return (t.analyzed_at !== null) === c.value;
+      }
+    };
+    const found = db.tracks.filter((t) =>
+      rules.conditions.length === 0
+        ? true
+        : rules.match_all
+          ? rules.conditions.every((c) => ok(t, c))
+          : rules.conditions.some((c) => ok(t, c)),
+    );
+    const val = (t: Track): string | number => {
+      switch (rules.sort) {
+        case 'artist':
+          return `${t.artist}\u0000${t.title}`.toLowerCase();
+        case 'title':
+          return t.title.toLowerCase();
+        case 'duration':
+          return t.duration_sec ?? Infinity;
+        default:
+          return t[rules.sort] ?? Infinity;
+      }
+    };
+    found.sort((a, b) => {
+      const [x, y] = [val(a), val(b)];
+      const o = x < y ? -1 : x > y ? 1 : 0;
+      return rules.descending ? -o : o;
+    });
+    return found.slice(0, rules.limit ?? undefined).map((t) => t.id);
+  };
+
   const track = (id: TrackId) => {
     const t = db.tracks.find((x) => x.id === id);
     if (!t) throw new Error(`track ${id} not found`);
@@ -340,7 +424,32 @@ export function createMockBackend(): Backend {
       walk(null);
       return out;
     },
-    nodeTracks: async (id) => [...(db.members.get(id) ?? [])],
+    nodeTracks: async (id) => {
+      const rules = db.smart.get(id);
+      return rules ? select(rules) : [...(db.members.get(id) ?? [])];
+    },
+    smartRules: async (id) => structuredClone(db.smart.get(id) ?? null),
+    smartPreview: async (rules) => select(rules).length,
+    smartCreate: async (parent, name, rules) => {
+      edit('create_smart_playlist');
+      const id = nextNode++;
+      const position = db.nodes.filter((n) => n.parent_id === parent).length;
+      db.nodes.push({ id, parent_id: parent, name, kind: 'playlist', position, smart: true });
+      db.smart.set(id, structuredClone(rules));
+      return id;
+    },
+    smartUpdate: async (id, rules) => {
+      edit('edit_smart_playlist');
+      db.smart.set(id, structuredClone(rules));
+    },
+    smartDetach: async (id) => {
+      edit('detach_smart_playlist');
+      const rules = db.smart.get(id);
+      if (rules) db.members.set(id, select(rules));
+      db.smart.delete(id);
+      const n = db.nodes.find((x) => x.id === id);
+      if (n) n.smart = false;
+    },
     createNode: async (parent, name, kind) => {
       edit('create_node');
       const id = nextNode++;

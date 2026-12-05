@@ -5,6 +5,7 @@
   import { i18n, setLocale, t, type MessageKey } from '../lib/i18n.svelte';
   import type { Node, NodeId, NodeKind } from '../lib/types';
   import ContextMenu, { type MenuItem } from './ContextMenu.svelte';
+  import SmartEditor from './SmartEditor.svelte';
   import { NODE_MIME, TRACKS_MIME } from '../lib/dnd';
 
   const nav: { id: View; label: MessageKey; icon: string }[] = [
@@ -21,11 +22,14 @@
   let renameText = $state('');
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
   let dropTarget = $state<NodeId | 'root' | null>(null);
+  /** Open smart playlist editor: `id` null = new list below `parent`. */
+  let smartEdit = $state<{ id: NodeId | null; parent: NodeId | null } | null>(null);
 
   const children = (parent: NodeId | null) =>
     app.nodes.filter((n) => n.parent_id === parent).sort((a, b) => a.position - b.position);
 
-  const icon = (k: NodeKind) => (k === 'folder' ? '▸' : k === 'crate' ? '▣' : '≡');
+  const icon = (n: Node) =>
+    n.kind === 'folder' ? '▸' : n.kind === 'crate' ? '▣' : n.smart ? '✦' : '≡';
 
   function startRename(n: Node) {
     renaming = n.id;
@@ -70,16 +74,28 @@
       { label: t('tree.newPlaylist'), action: () => create(parent, 'playlist') },
       { label: t('tree.newCrate'), action: () => create(parent, 'crate') },
       { label: t('tree.newFolder'), action: () => create(parent, 'folder') },
+      { label: t('smart.create'), action: () => (smartEdit = { id: null, parent }) },
     ];
     if (n) {
       items.push(
         { separator: true },
         { label: t('tree.rename'), action: () => startRename(n) },
+        ...(n.smart
+          ? [
+              { label: t('smart.edit'), action: () => (smartEdit = { id: n.id, parent: null }) },
+              { label: t('smart.detach'), action: () => detach(n) },
+            ]
+          : []),
         { label: t('tree.exportThis'), action: () => exportNode(n) },
         { label: t('tree.delete'), action: () => remove(n), danger: true },
       );
     }
     menu = { x: e.clientX, y: e.clientY, items };
+  }
+
+  async function detach(n: Node) {
+    await app.guard(() => api.smartDetach(n.id));
+    await app.refreshNodes();
   }
 
   function exportNode(n: Node) {
@@ -96,7 +112,9 @@
   function accepts(e: DragEvent, target: Node | null): boolean {
     const types = e.dataTransfer?.types ?? [];
     if (types.includes(NODE_MIME)) return true;
-    return types.includes(TRACKS_MIME) && target !== null && target.kind !== 'folder';
+    return (
+      types.includes(TRACKS_MIME) && target !== null && target.kind !== 'folder' && !target.smart
+    );
   }
 
   function onDragOver(e: DragEvent, target: Node | null) {
@@ -204,7 +222,9 @@
               }}>▸</button
             >
           {:else}
-            <span class="kind">{icon(n.kind)}</span>
+            <span class="kind" class:smart={n.smart} title={n.smart ? t('smart.title') : undefined}
+              >{icon(n)}</span
+            >
           {/if}
           {#if renaming === n.id}
             <!-- svelte-ignore a11y_autofocus -->
@@ -248,6 +268,10 @@
     <button class:active={i18n.locale === 'en'} onclick={() => setLocale('en')}>EN</button>
   </div>
 </aside>
+
+{#if smartEdit}
+  <SmartEditor {...smartEdit} onclose={() => (smartEdit = null)} />
+{/if}
 
 {#if menu}
   <ContextMenu {...menu} onclose={() => (menu = null)} />
@@ -381,6 +405,9 @@
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .kind.smart {
+    color: var(--accent);
   }
   .rename {
     flex: 1;

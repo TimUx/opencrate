@@ -39,6 +39,7 @@ import type {
   QualityReport,
   RelocateProgress,
   Relocation,
+  SmartRules,
   TagsProgress,
   TagsRequest,
   TagUpdate,
@@ -65,6 +66,11 @@ export interface Backend {
   renameNode(id: NodeId, name: string): Promise<void>;
   moveNode(id: NodeId, parent: NodeId | null, index: number): Promise<void>;
   deleteNode(id: NodeId): Promise<void>;
+  smartRules(id: NodeId): Promise<SmartRules | null>;
+  smartPreview(rules: SmartRules): Promise<number>;
+  smartCreate(parent: NodeId | null, name: string, rules: SmartRules): Promise<NodeId>;
+  smartUpdate(id: NodeId, rules: SmartRules): Promise<void>;
+  smartDetach(id: NodeId): Promise<void>;
   addTracksToNode(id: NodeId, tracks: TrackId[]): Promise<void>;
   removeTracksFromNode(id: NodeId, tracks: TrackId[]): Promise<void>;
   setNodeTracks(id: NodeId, tracks: TrackId[]): Promise<void>;
@@ -147,6 +153,11 @@ function createTauriBackend(): Backend {
     renameNode: (id, name) => call('rename_node', { id, name }),
     moveNode: (id, parent, index) => call('move_node', { id, parent, index }),
     deleteNode: (id) => call('delete_node', { id }),
+    smartRules: (id) => call('smart_rules', { id }),
+    smartPreview: (rules) => call('smart_preview', { rules }),
+    smartCreate: (parent, name, rules) => call('smart_create', { parent, name, rules }),
+    smartUpdate: (id, rules) => call('smart_update', { id, rules }),
+    smartDetach: (id) => call('smart_detach', { id }),
     addTracksToNode: (id, tracks) => call('add_tracks_to_node', { id, tracks }),
     removeTracksFromNode: (id, tracks) => call('remove_tracks_from_node', { id, tracks }),
     setNodeTracks: (id, tracks) => call('set_node_tracks', { id, tracks }),
@@ -216,6 +227,9 @@ const EDITS = [
   'renameNode',
   'moveNode',
   'deleteNode',
+  'smartCreate',
+  'smartUpdate',
+  'smartDetach',
   'addTracksToNode',
   'removeTracksFromNode',
   'setNodeTracks',

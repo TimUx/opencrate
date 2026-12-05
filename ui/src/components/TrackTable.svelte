@@ -91,7 +91,11 @@
   const last = $derived(Math.min(rows.length, Math.ceil((scrollTop + height) / ROW_H) + OVERSCAN));
   const visible = $derived(rows.slice(first, last).map((r, i) => ({ ...r, index: first + i })));
   const selected = $derived(new Set(app.selection));
-  const inPlaylist = $derived(app.currentNode?.kind === 'playlist');
+  const inPlaylist = $derived(app.currentNode?.kind === 'playlist' && !app.currentNode.smart);
+  /** Tracks of the current list can be removed by hand (not in smart playlists). */
+  const editableList = $derived(
+    !!app.currentNode && app.currentNode.kind !== 'folder' && !app.currentNode.smart,
+  );
   const harmonicKeys = $derived(
     app.current?.track.key != null ? new Set(harmonicMatches(app.current.track.key)) : null,
   );
@@ -143,7 +147,7 @@
     else if (e.key === 'Enter' && cur >= 0) {
       app.playRequest++;
       return;
-    } else if (e.key === 'Delete' && app.currentNode && app.currentNode.kind !== 'folder') {
+    } else if (e.key === 'Delete' && editableList) {
       app.removeFromCurrent(app.selection);
       return;
     } else if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
@@ -198,7 +202,9 @@
     e.preventDefault();
     if (!selected.has(rows[index].pos)) select(e, index);
     const ids = app.selectedIds;
-    const lists = app.nodes.filter((n) => n.kind !== 'folder' && n.id !== app.selectedNode);
+    const lists = app.nodes.filter(
+      (n) => n.kind !== 'folder' && !n.smart && n.id !== app.selectedNode,
+    );
     const items: MenuItem[] = [
       { label: t('table.play'), action: () => app.playRequest++ },
       { label: t('table.edit'), action: () => (app.metaOpen = true) },
@@ -220,7 +226,7 @@
         action: () => app.addToNode(n.id, ids),
       })),
     ];
-    if (app.currentNode && app.currentNode.kind !== 'folder') {
+    if (editableList) {
       items.push(
         { separator: true },
         { label: t('table.removeFromList'), action: () => app.removeFromCurrent(app.selection) },
