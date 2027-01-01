@@ -24,7 +24,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 pollster = "0.4"
 # fallible_uint: u64 columns (file sizes); values above i64::MAX are an error.
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
-dirs = "6"
+dirs = "7"
 tempfile = "3"
 percent-encoding = "2"
 quick-xml = "0.42"
