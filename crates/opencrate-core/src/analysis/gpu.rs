@@ -10,6 +10,7 @@ use std::f64::consts::PI;
 use std::sync::mpsc;
 
 use super::spectrum::{Spectrogram, SpectrumBackend};
+use crate::compute::gpu::{submit, wait};
 use crate::{Error, Result};
 
 const SHADER: &str = r#"
@@ -108,6 +109,7 @@ impl GpuBackend {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 force_fallback_adapter: false,
                 compatible_surface: None,
+                apply_limit_buckets: false,
             })
             .await
             .map_err(|e| Error::Invalid(format!("no GPU adapter: {e}")))?;
@@ -167,8 +169,8 @@ impl GpuBackend {
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("stft"),
-            bind_group_layouts: &[&layout],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
         });
         let pipeline = |entry: &str| {
             device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -185,7 +187,8 @@ impl GpuBackend {
             pipeline("butterfly"),
             pipeline("magnitude"),
         );
-        let max_buffer = u64::from(limits.max_storage_buffer_binding_size)
+        let max_buffer = limits
+            .max_storage_buffer_binding_size
             .min(limits.max_buffer_size)
             .min(MAX_BATCH_BYTES);
         Ok(Self {
@@ -351,21 +354,21 @@ impl SpectrumBackend for GpuBackend {
             }
             let bytes = (count * bins * 4) as u64;
             encoder.copy_buffer_to_buffer(&mag_buf, 0, &readback, 0, bytes);
-            self.queue.submit([encoder.finish()]);
+            let index = submit(&self.queue, encoder).map_err(Error::Invalid)?;
 
             let slice = readback.slice(..bytes);
             let (tx, rx) = mpsc::channel();
             slice.map_async(wgpu::MapMode::Read, move |r| {
                 let _ = tx.send(r);
             });
-            self.device
-                .poll(wgpu::PollType::Wait)
-                .map_err(|e| Error::Invalid(format!("GPU poll failed: {e}")))?;
+            wait(&self.device, index).map_err(Error::Invalid)?;
             rx.recv()
                 .map_err(|e| Error::Invalid(e.to_string()))?
                 .map_err(|e| Error::Invalid(format!("GPU map failed: {e}")))?;
             {
-                let mapped = slice.get_mapped_range();
+                let mapped = slice
+                    .get_mapped_range()
+                    .map_err(|e| Error::Invalid(format!("GPU map failed: {e}")))?;
                 let out = &mut data[f0 * bins..(f0 + count) * bins];
                 for (o, c) in out.iter_mut().zip(mapped.chunks_exact(4)) {
                     *o = f32::from_le_bytes([c[0], c[1], c[2], c[3]]);
