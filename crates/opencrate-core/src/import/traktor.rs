@@ -10,10 +10,12 @@ use std::collections::{HashMap, HashSet};
 use std::io::BufRead;
 use std::path::Path;
 
-use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
+use quick_xml::{Reader, XmlVersion};
 
-use super::util::{Warning, WarningKind, parse_datetime, parse_track_no, parse_year};
+use super::util::{
+    Warning, WarningKind, parse_datetime, parse_track_no, parse_year, read_utf8_lossy,
+};
 use super::{ImportedLibrary, ImportedNode, ImportedTrack};
 use crate::key::Key;
 use crate::model::{BeatMarker, Cue, CueKind, HOT_CUE_SLOTS, NodeKind, Track};
@@ -96,11 +98,11 @@ fn attrs(e: &BytesStart<'_>) -> HashMap<String, String> {
     e.attributes()
         .flatten()
         .map(|a| {
-            let key = String::from_utf8_lossy(a.key.as_ref()).into_owned();
+            let key = a.key.as_ref().to_owned();
             let value = a
-                .unescape_value()
+                .normalized_value(XmlVersion::Implicit1_0)
                 .map(|v| v.into_owned())
-                .unwrap_or_else(|_| String::from_utf8_lossy(&a.value).into_owned());
+                .unwrap_or_else(|_| a.value.clone().into_owned());
             (key, value)
         })
         .collect()
@@ -132,7 +134,8 @@ fn hex_color(s: &str) -> Option<u32> {
 }
 
 pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
-    let mut reader = Reader::from_reader(input);
+    let xml = read_utf8_lossy(input)?;
+    let mut reader = Reader::from_reader(xml.as_bytes());
     let mut buf = Vec::new();
     let mut out = ImportedLibrary {
         app: "traktor",
@@ -155,15 +158,15 @@ pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
             Event::Empty(e) => (Some(e.clone()), true),
             Event::End(end) => {
                 match end.name().as_ref() {
-                    b"COLLECTION" => in_collection = false,
-                    b"PLAYLISTS" => in_playlists = false,
-                    b"ENTRY" if in_collection => {
+                    "COLLECTION" => in_collection = false,
+                    "PLAYLISTS" => in_playlists = false,
+                    "ENTRY" if in_collection => {
                         if let Some(en) = entry.take() {
                             finish_entry(en, &mut out, &mut index_of_key);
                         }
                     }
-                    b"ENTRY" => in_playlist_entry = false,
-                    b"NODE" if in_playlists => close_node(&mut stack, &mut out.nodes),
+                    "ENTRY" => in_playlist_entry = false,
+                    "NODE" if in_playlists => close_node(&mut stack, &mut out.nodes),
                     _ => {}
                 }
                 buf.clear();
@@ -178,7 +181,7 @@ pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
         let e = e.expect("start or empty element");
         let a = attrs(&e);
         match e.name().as_ref() {
-            b"NML" => {
+            "NML" => {
                 seen_root = true;
                 if let Some(v) = int(&a, "VERSION") {
                     if !(19..=20).contains(&v) {
@@ -189,9 +192,9 @@ pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
                     }
                 }
             }
-            b"COLLECTION" => in_collection = !is_empty,
-            b"PLAYLISTS" => in_playlists = !is_empty,
-            b"ENTRY" if in_collection => {
+            "COLLECTION" => in_collection = !is_empty,
+            "PLAYLISTS" => in_playlists = !is_empty,
+            "ENTRY" if in_collection => {
                 let mut en = Entry::default();
                 en.track.title = text(&a, "TITLE");
                 en.track.artist = text(&a, "ARTIST");
@@ -202,31 +205,31 @@ pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
                     entry = Some(en);
                 }
             }
-            b"ENTRY" if in_playlists => in_playlist_entry = !is_empty,
-            b"LOCATION" => {
+            "ENTRY" if in_playlists => in_playlist_entry = !is_empty,
+            "LOCATION" => {
                 if let Some(en) = entry.as_mut() {
                     en.volume = text(&a, "VOLUME");
                     en.dir = text(&a, "DIR");
                     en.file = text(&a, "FILE");
                 }
             }
-            b"ALBUM" => {
+            "ALBUM" => {
                 if let Some(en) = entry.as_mut() {
                     en.track.album = text(&a, "TITLE");
                     en.track.track_no = a.get("TRACK").and_then(|t| parse_track_no(t));
                 }
             }
-            b"INFO" => {
+            "INFO" => {
                 if let Some(en) = entry.as_mut() {
                     read_info(&a, &mut en.track);
                 }
             }
-            b"TEMPO" => {
+            "TEMPO" => {
                 if let Some(en) = entry.as_mut() {
                     en.tempo_bpm = num(&a, "BPM").filter(|b| *b > 0.0);
                 }
             }
-            b"MUSICAL_KEY" => {
+            "MUSICAL_KEY" => {
                 if let Some(en) = entry.as_mut() {
                     // 0..=11 major C..B, 12..=23 minor – identical to OpenCrate's numbering.
                     if let Some(k) = int(&a, "VALUE").and_then(|v| u8::try_from(v).ok()) {
@@ -234,7 +237,7 @@ pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
                     }
                 }
             }
-            b"CUE_V2" => {
+            "CUE_V2" => {
                 if let Some(en) = entry.as_mut() {
                     en.cues.push(RawCue {
                         kind: int(&a, "TYPE").unwrap_or(cue_type::CUE),
@@ -247,12 +250,12 @@ pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
                     });
                 }
             }
-            b"GRID" => {
+            "GRID" => {
                 if let Some(c) = entry.as_mut().and_then(|en| en.cues.last_mut()) {
                     c.grid_bpm = num(&a, "BPM").filter(|b| *b > 0.0);
                 }
             }
-            b"NODE" if in_playlists => {
+            "NODE" if in_playlists => {
                 let kind = text(&a, "TYPE");
                 let name = text(&a, "NAME");
                 // The invisible top-level folder; its children become top-level nodes.
@@ -276,7 +279,7 @@ pub fn parse<R: BufRead>(input: R) -> Result<ImportedLibrary> {
                     close_node(&mut stack, &mut out.nodes);
                 }
             }
-            b"PRIMARYKEY" if in_playlist_entry && text(&a, "TYPE") == "TRACK" => {
+            "PRIMARYKEY" if in_playlist_entry && text(&a, "TYPE") == "TRACK" => {
                 let key = text(&a, "KEY");
                 match (index_of_key.get(&key), stack.last_mut()) {
                     (Some(&i), Some(open)) if open.node.kind == NodeKind::Playlist => {
@@ -481,5 +484,16 @@ mod tests {
         assert_eq!(hex_color("#FF8000"), Some(0xFF8000));
         assert_eq!(hex_color("#FFFF8000"), Some(0xFF8000));
         assert_eq!(hex_color("zz"), None);
+    }
+
+    #[test]
+    fn invalid_utf8_does_not_stop_the_import() {
+        let nml = b"\xEF\xBB\xBF<?xml version=\"1.0\"?><NML VERSION=\"20\"><COLLECTION>\
+            <ENTRY TITLE=\"Caf\xE9 &amp; Bar\"><LOCATION DIR=\"/:\" FILE=\"a.mp3\" VOLUME=\"\"/></ENTRY>\
+            <ENTRY TITLE=\"Next\"><LOCATION DIR=\"/:\" FILE=\"b.mp3\" VOLUME=\"\"/></ENTRY>\
+            </COLLECTION></NML>";
+        let lib = parse(&nml[..]).unwrap();
+        let titles: Vec<_> = lib.tracks.iter().map(|t| t.track.title.as_str()).collect();
+        assert_eq!(titles, ["Caf\u{FFFD} & Bar", "Next"]);
     }
 }
