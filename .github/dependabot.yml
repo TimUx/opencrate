@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Every place this repository takes dependencies from.
+# Not covered: TAURI_CLI_VERSION in workflows/release.yml, update it by hand.
+# Minor and patch updates come as one pull request per ecosystem, major updates one by one.
+# The cooldown skips releases younger than two weeks; it does not delay security updates.
+version: 2
+updates:
+  # Cargo workspace: both crates and src-tauri, one Cargo.lock
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
+    groups:
+      cargo:
+        update-types: [minor, patch]
+    ignore:
+      # Pinned to a reviewed commit, see Cargo.toml.
+      - dependency-name: rekordcrate
+      # Has to stay on the version that rekordcrate's artwork feature uses.
+      - dependency-name: image
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+
+  - package-ecosystem: npm
+    directory: /ui
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
+    groups:
+      ui:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  # Base image of the dev container
+  - package-ecosystem: docker
+    directory: /.devcontainer
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
