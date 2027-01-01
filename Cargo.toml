@@ -26,7 +26,7 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 dirs = "7"
 tempfile = "3"
 percent-encoding = "2"
-quick-xml = "0.38"
+quick-xml = "0.42"
 symphonia = { version = "0.6", features = ["all"] }
 rustfft = "6"
 # Rekordbox device export (export.pdb writer). MPL-2.0. The writer is not released on crates.io
