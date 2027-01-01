@@ -33,7 +33,7 @@ rustfft = "6"
 # yet, so it is pinned to a reviewed commit of the main branch.
 rekordcrate = { git = "https://github.com/Holzhaus/rekordcrate", rev = "82a6077bda95b072186aa551af27e2135217a30d", default-features = false, features = ["artwork"] }
 # Tag writing for the Serato export (cues/beatgrid live in the audio files). MIT OR Apache-2.0.
-lofty = "0.25.5"
+lofty = "0.26.0"
 # zlib for Engine DJ performance data (already used by lofty). MIT OR Apache-2.0.
 flate2 = "1"
 # Same version and formats as rekordcrate's artwork feature (MIT/Apache-2.0).
