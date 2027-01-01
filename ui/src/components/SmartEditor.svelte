@@ -193,9 +193,9 @@
           {:else if c.type === 'key'}
             <div class="keys">
               {#each KEYS as k (k)}
-                <button class:on={c.keys.includes(k)} onclick={() => toggleKey(c, k)}
-                  >{formatKey(k, app.settings.keyNotation)}</button
-                >
+                <button class:on={c.keys.includes(k)} onclick={() => toggleKey(c, k)}>
+                  {formatKey(k, app.settings.keyNotation)}
+                </button>
               {/each}
             </div>
           {:else if c.type === 'rating'}
@@ -212,8 +212,10 @@
               <button
                 class="swatch none"
                 class:on={c.color === null}
-                onclick={() => (c.color = null)}>–</button
+                onclick={() => (c.color = null)}
               >
+                –
+              </button>
               {#each PAD_COLORS as col (col)}
                 <button
                   class="swatch"
@@ -247,23 +249,25 @@
           <button
             class="remove"
             title={t('smart.removeRule')}
-            onclick={() => rules.conditions.splice(i, 1)}>✕</button
+            onclick={() => rules.conditions.splice(i, 1)}
           >
+            ✕
+          </button>
         </li>
       {/each}
     </ul>
-    <button class="add" onclick={() => rules.conditions.push(fresh('text'))}
-      >{t('smart.addRule')}</button
-    >
+    <button class="add" onclick={() => rules.conditions.push(fresh('text'))}>
+      {t('smart.addRule')}
+    </button>
 
     <div class="order">
       <span>{t('smart.sort')}</span>
       <select bind:value={rules.sort}>
         {#each SORTS as s (s)}<option value={s}>{t(`smart.sortBy.${s}`)}</option>{/each}
       </select>
-      <label class="check"
-        ><input type="checkbox" bind:checked={rules.descending} />{t('smart.descending')}</label
-      >
+      <label class="check">
+        <input type="checkbox" bind:checked={rules.descending} />{t('smart.descending')}
+      </label>
       <span>{t('smart.limit')}</span>
       <input
         class="n"
@@ -279,9 +283,9 @@
       <span class="dim">{count === null ? '…' : t('smart.count', { n: count })}</span>
       <span class="spacer"></span>
       <button onclick={onclose}>{t('common.cancel')}</button>
-      <button class="primary" disabled={saving || !name.trim()} onclick={save}
-        >{t('smart.save')}</button
-      >
+      <button class="primary" disabled={saving || !name.trim()} onclick={save}>
+        {t('smart.save')}
+      </button>
     </div>
   </div>
 </div>

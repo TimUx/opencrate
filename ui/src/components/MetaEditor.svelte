@@ -29,9 +29,9 @@
 <aside class="meta">
   <header>
     <h2>{t('meta.title')}</h2>
-    <button class="close" onclick={() => (app.metaOpen = false)} aria-label={t('meta.close')}
-      >✕</button
-    >
+    <button class="close" onclick={() => (app.metaOpen = false)} aria-label={t('meta.close')}>
+      ✕
+    </button>
   </header>
   {#if new Set(app.selectedIds).size > 1}
     <MultiMetaEditor />
@@ -45,18 +45,18 @@
     <label>{t('col.album')}<input bind:value={draft.album} onchange={() => commit()} /></label>
     <label>{t('col.genre')}<input bind:value={draft.genre} onchange={() => commit()} /></label>
     <div class="row">
-      <label
-        >{t('col.year')}<input
+      <label>
+        {t('col.year')}<input
           value={draft.year ?? ''}
           onchange={(e) => commit({ year: int(e.currentTarget.value) })}
-        /></label
-      >
-      <label
-        >{t('meta.trackNo')}<input
+        />
+      </label>
+      <label>
+        {t('meta.trackNo')}<input
           value={draft.track_no ?? ''}
           onchange={(e) => commit({ track_no: int(e.currentTarget.value) })}
-        /></label
-      >
+        />
+      </label>
     </div>
     <div class="row">
       <label>
@@ -79,9 +79,9 @@
         >
           <option value="">–</option>
           {#each keys as k (k)}
-            <option value={k}
-              >{formatKey(k, app.settings.keyNotation)} · {formatKey(k, 'classic')}</option
-            >
+            <option value={k}>
+              {formatKey(k, app.settings.keyNotation)} · {formatKey(k, 'classic')}
+            </option>
           {/each}
         </select>
       </label>
@@ -100,8 +100,10 @@
         {#each [1, 2, 3, 4, 5] as s (s)}
           <button
             class:on={draft.rating >= s}
-            onclick={() => commit({ rating: draft!.rating === s ? 0 : s })}>★</button
+            onclick={() => commit({ rating: draft!.rating === s ? 0 : s })}
           >
+            ★
+          </button>
         {/each}
       </span>
     </div>
@@ -128,8 +130,9 @@
             style:background={rgbToCss(c, 'var(--bg-elev-2)')}
             onclick={() => commit({ color: c })}
             aria-label={c === null ? t('meta.noColor') : rgbToCss(c)}
-            >{c === null ? '∅' : ''}</button
           >
+            {c === null ? '∅' : ''}
+          </button>
         {/each}
         <input
           type="color"
@@ -138,10 +141,10 @@
         />
       </span>
     </div>
-    <label
-      >{t('meta.comment')}<textarea rows="3" bind:value={draft.comment} onchange={() => commit()}
-      ></textarea></label
-    >
+    <label>
+      {t('meta.comment')}<textarea rows="3" bind:value={draft.comment} onchange={() => commit()}
+      ></textarea>
+    </label>
     <dl>
       <dt>{t('meta.file')}</dt>
       <dd class="path">{draft.path}</dd>

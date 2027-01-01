@@ -33,9 +33,9 @@
 <h2>{t('covers.title')}</h2>
 <p class="lead">{t('covers.lead')}</p>
 <div class="actions">
-  <button disabled={disabled || running || ids.length === 0} onclick={run}
-    >{t('covers.run', { n: ids.length })}</button
-  >
+  <button disabled={disabled || running || ids.length === 0} onclick={run}>
+    {t('covers.run', { n: ids.length })}
+  </button>
   {#if running}<button onclick={() => api.cancelJob()}>{t('common.cancel')}</button>{/if}
 </div>
 {#if running && progress}
@@ -53,9 +53,9 @@
       had: report.had_cover,
       missing: report.not_found,
     })}
-    {#if report.failed.length}<span class="err"
-        >· {t('covers.failed', { n: report.failed.length })}</span
-      >{/if}
+    {#if report.failed.length}<span class="err">
+        · {t('covers.failed', { n: report.failed.length })}
+      </span>{/if}
   </p>
 {/if}
 

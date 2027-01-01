@@ -139,7 +139,7 @@
   function onKey(e: KeyboardEvent) {
     if (!rows.length) return;
     const cur = anchor ?? -1;
-    let next = cur;
+    let next: number;
     if (e.key === 'ArrowDown') next = Math.min(rows.length - 1, cur + 1);
     else if (e.key === 'ArrowUp') next = Math.max(0, cur - 1);
     else if (e.key === 'PageDown')
@@ -361,12 +361,12 @@
       <option value={k}>{formatKey(k, app.settings.keyNotation)}</option>
     {/each}
   </select>
-  <label class="check"
-    ><input type="checkbox" bind:checked={app.harmonic} />{t('table.harmonic')}</label
-  >
-  <button disabled={!app.current} onclick={matchCurrent} title={t('table.matchHint')}
-    >{t('table.match')}</button
-  >
+  <label class="check">
+    <input type="checkbox" bind:checked={app.harmonic} />{t('table.harmonic')}
+  </label>
+  <button disabled={!app.current} onclick={matchCurrent} title={t('table.matchHint')}>
+    {t('table.match')}
+  </button>
   {#if app.plan}
     <span class="seg plan" title={t('plan.directionHint')}>
       {#each [['up', '↗'], ['hold', '↔'], ['down', '↘']] as const as [d, arrow] (d)}
@@ -376,15 +376,17 @@
           onclick={() => {
             app.plan!.direction = d;
             void app.refreshPlan();
-          }}>{arrow}</button
+          }}
         >
+          {arrow}
+        </button>
       {/each}
     </span>
     <button onclick={() => (app.plan = null)}>{t('plan.close')}</button>
   {:else}
-    <button disabled={!app.current} onclick={() => app.startPlan()} title={t('plan.hint')}
-      >{t('plan.start')}</button
-    >
+    <button disabled={!app.current} onclick={() => app.startPlan()} title={t('plan.hint')}>
+      {t('plan.start')}
+    </button>
   {/if}
   {#if filtered}
     <button class="link" onclick={clearFilters}>{t('table.clear')}</button>
@@ -411,8 +413,9 @@
             title={t(COLS[c].label)}
           >
             {c === 'color' || c === 'status' || c === 'cover' ? '' : t(COLS[c].label)}
-            {#if app.sort?.column === c}<span class="arrow">{app.sort.dir === 1 ? '▲' : '▼'}</span
-              >{/if}
+            {#if app.sort?.column === c}<span class="arrow">
+                {app.sort.dir === 1 ? '▲' : '▼'}
+              </span>{/if}
           </button>
           <!-- Pointer-only affordance; widths can also be reset from the header menu. -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -493,9 +496,12 @@
               {:else if c === 'color'}
                 <span class="dot" style:background={rgbToCss(tr.color)}></span>
               {:else if c === 'bpm'}
-                {formatBpm(tr.bpm)}{#if tr.bpm_locked}<span class="lock" title={t('meta.bpmLocked')}
-                    >🔒</span
-                  >{/if}
+                {formatBpm(tr.bpm)}{#if tr.bpm_locked}<span
+                    class="lock"
+                    title={t('meta.bpmLocked')}
+                  >
+                    🔒
+                  </span>{/if}
               {:else if c === 'energy'}
                 {#if tr.energy !== null}
                   <span class="energy" style:--e={tr.energy}>{tr.energy}</span>
@@ -506,8 +512,9 @@
                     class="key"
                     class:match={harmonicKeys?.has(tr.key)}
                     style:background={keyColor(tr.key)}
-                    >{formatKey(tr.key, app.settings.keyNotation)}</span
                   >
+                    {formatKey(tr.key, app.settings.keyNotation)}
+                  </span>
                 {/if}
               {:else if c === 'duration'}
                 {formatDuration(tr.duration_sec)}
@@ -521,8 +528,10 @@
                         setRating(tr, s);
                       }}
                       tabindex="-1"
-                      aria-label={String(s)}>★</button
+                      aria-label={String(s)}
                     >
+                      ★
+                    </button>
                   {/each}
                 </span>
               {:else if c === 'year'}

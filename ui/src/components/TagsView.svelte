@@ -163,12 +163,12 @@
     <div class="field">
       <span>{t('tags.which')}</span>
       <div class="seg">
-        <button class:on={scope === 'incomplete'} onclick={() => (scope = 'incomplete')}
-          >{t('tags.scopeIncomplete')}</button
-        >
-        <button class:on={scope === 'all'} onclick={() => (scope = 'all')}
-          >{t('tags.scopeAll')}</button
-        >
+        <button class:on={scope === 'incomplete'} onclick={() => (scope = 'incomplete')}>
+          {t('tags.scopeIncomplete')}
+        </button>
+        <button class:on={scope === 'all'} onclick={() => (scope = 'all')}>
+          {t('tags.scopeAll')}
+        </button>
         <button
           class:on={scope === 'list'}
           disabled={app.selectedNode === null}
@@ -177,17 +177,15 @@
           {app.currentNode?.name ?? t('tags.scopeList')}
         </button>
         {#if queue.length}
-          <button class:on={scope === 'queue'} onclick={() => (scope = 'queue')}
-            >{t('tags.scopeQueue', { n: queue.length })}</button
-          >
+          <button class:on={scope === 'queue'} onclick={() => (scope = 'queue')}>
+            {t('tags.scopeQueue', { n: queue.length })}
+          </button>
         {/if}
       </div>
     </div>
-    <label class="check"
-      ><input type="checkbox" bind:checked={fingerprint} disabled={!hasKey} />{t(
-        'tags.fingerprint',
-      )}</label
-    >
+    <label class="check">
+      <input type="checkbox" bind:checked={fingerprint} disabled={!hasKey} />{t('tags.fingerprint')}
+    </label>
     {#if !hasKey}<p class="hint">{t('tags.noKey')}</p>{/if}
     <p class="note">{t('tags.privacy')}</p>
 
@@ -214,14 +212,14 @@
       <strong>{t('tags.found', { found, total: results.length })}</strong>
     </div>
     <div class="actions">
-      <button class="primary" disabled={accepted.size === 0} onclick={apply}
-        >{t('tags.apply', { n: accepted.size })}</button
-      >
+      <button class="primary" disabled={accepted.size === 0} onclick={apply}>
+        {t('tags.apply', { n: accepted.size })}
+      </button>
       <button onclick={() => setAll(true)}>{t('tags.selectAll')}</button>
       <button onclick={() => setAll(false)}>{t('tags.selectNone')}</button>
-      <label class="check"
-        ><input type="checkbox" bind:checked={onlyChanges} />{t('tags.onlyChanges')}</label
-      >
+      <label class="check">
+        <input type="checkbox" bind:checked={onlyChanges} />{t('tags.onlyChanges')}
+      </label>
       <button onclick={() => (results = null)}>{t('common.cancel')}</button>
     </div>
 
@@ -257,14 +255,14 @@
                 {#each r.fields as f (f)}
                   {@const key = `${r.m.track_id}:${f}`}
                   <tr>
-                    <td class="cb"
-                      ><input
+                    <td class="cb">
+                      <input
                         type="checkbox"
                         checked={accepted.has(key)}
                         onchange={(e) =>
                           e.currentTarget.checked ? accepted.add(key) : accepted.delete(key)}
-                      /></td
-                    >
+                      />
+                    </td>
                     <td class="name">{t(`tags.field.${f}`)}</td>
                     <td class="old">{show(current(tr, f))}</td>
                     <td class="arrow">→</td>

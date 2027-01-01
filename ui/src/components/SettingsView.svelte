@@ -68,8 +68,10 @@
             onclick={() => {
               app.settings.keyNotation = n;
               update();
-            }}>{formatKey(21, n)} · {formatKey(0, n)}</button
+            }}
           >
+            {formatKey(21, n)} · {formatKey(0, n)}
+          </button>
         {/each}
       </div>
     </label>
@@ -102,8 +104,10 @@
             onclick={() => {
               app.settings.backend = b;
               update();
-            }}>{t(`settings.backend.${b}` as Parameters<typeof t>[0])}</button
+            }}
           >
+            {t(`settings.backend.${b}` as Parameters<typeof t>[0])}
+          </button>
         {/each}
       </div>
       <small class="dim">{t('settings.backendHint')}</small>
@@ -131,8 +135,10 @@
             onclick={() => {
               app.settings.watchFolders = app.settings.watchFolders.filter((d) => d !== dir);
               update();
-            }}>{t('settings.watchRemove')}</button
+            }}
           >
+            {t('settings.watchRemove')}
+          </button>
         </li>
       {/each}
     </ul>
@@ -145,13 +151,15 @@
             onclick={() => {
               app.settings.watchLists = l;
               update();
-            }}>{t(`import.lists.${l}`)}</button
+            }}
           >
+            {t(`import.lists.${l}`)}
+          </button>
         {/each}
       </div>
-      <button disabled={!app.settings.watchFolders.length} onclick={() => app.watchScan(true)}
-        >{t('settings.watchNow')}</button
-      >
+      <button disabled={!app.settings.watchFolders.length} onclick={() => app.watchScan(true)}>
+        {t('settings.watchNow')}
+      </button>
     </div>
   </section>
 

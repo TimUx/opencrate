@@ -37,32 +37,32 @@
 
 <p class="note">{t('meta.multi', { n: ids.length })}</p>
 {#each ['artist', 'album', 'genre'] as const as key (key)}
-  <label
-    >{t(`col.${key}`)}<input
+  <label>
+    {t(`col.${key}`)}<input
       value={common(key) ?? ''}
       placeholder={common(key) === undefined ? t('meta.mixed') : ''}
       list={key === 'genre' ? 'multi-genres' : undefined}
       onchange={(e) => text(key, e.currentTarget.value)}
-    /></label
-  >
+    />
+  </label>
 {/each}
 <datalist id="multi-genres">
   {#each genres as g (g)}<option value={g}></option>{/each}
 </datalist>
-<label
-  >{t('col.year')}<input
+<label>
+  {t('col.year')}<input
     value={common('year') ?? ''}
     placeholder={common('year') === undefined ? t('meta.mixed') : ''}
     onchange={(e) => save({ year: int(e.currentTarget.value) })}
-  /></label
->
+  />
+</label>
 <div class="field">
   {t('col.rating')}
   <span class="stars" class:mixed={rating === undefined}>
     {#each [1, 2, 3, 4, 5] as s (s)}
-      <button class:on={(rating ?? 0) >= s} onclick={() => save({ rating: rating === s ? 0 : s })}
-        >★</button
-      >
+      <button class:on={(rating ?? 0) >= s} onclick={() => save({ rating: rating === s ? 0 : s })}>
+        ★
+      </button>
     {/each}
   </span>
 </div>
@@ -88,8 +88,10 @@
         class:on={color === c}
         style:background={rgbToCss(c, 'var(--bg-elev-2)')}
         onclick={() => save({ color: c })}
-        aria-label={c === null ? t('meta.noColor') : rgbToCss(c)}>{c === null ? '∅' : ''}</button
+        aria-label={c === null ? t('meta.noColor') : rgbToCss(c)}
       >
+        {c === null ? '∅' : ''}
+      </button>
     {/each}
     <input
       type="color"
@@ -98,11 +100,10 @@
     />
   </span>
 </div>
-<label
-  >{t('meta.comment')}<textarea
+<label>
+  {t('meta.comment')}<textarea
     rows="3"
     value={common('comment') ?? ''}
     placeholder={common('comment') === undefined ? t('meta.mixed') : ''}
-    onchange={(e) => text('comment', e.currentTarget.value)}
-  ></textarea></label
->
+    onchange={(e) => text('comment', e.currentTarget.value)}></textarea>
+</label>

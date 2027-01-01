@@ -68,9 +68,9 @@
 <div class="actions">
   <button class="primary" disabled={running} onclick={() => run([])}>{t('quality.all')}</button>
   {#if selected.length > 1}
-    <button disabled={running} onclick={() => run(selected)}
-      >{t('quality.selected', { n: selected.length })}</button
-    >
+    <button disabled={running} onclick={() => run(selected)}>
+      {t('quality.selected', { n: selected.length })}
+    </button>
   {/if}
   {#if running}<button onclick={() => api.cancelJob()}>{t('common.cancel')}</button>{/if}
 </div>
@@ -97,11 +97,11 @@
         {@const tr = app.trackIndex.get(q.track_id)}
         <li>
           <strong>{tr ? `${tr.artist || '–'} – ${tr.title}` : `#${q.track_id}`}</strong>
-          {#if tr}<span class="dim meta"
-              >{tr.bitrate ? `${tr.bitrate} kbit/s` : ''}{q.cutoff_hz
+          {#if tr}<span class="dim meta">
+              {tr.bitrate ? `${tr.bitrate} kbit/s` : ''}{q.cutoff_hz
                 ? ` · ${t('quality.edge', { khz: khz(q.cutoff_hz) })}`
-                : ''}</span
-            >{/if}
+                : ''}
+            </span>{/if}
           <div class="issues">
             {#each q.issues as i, k (k)}
               <span class="issue {i.kind}">{describe(i)}</span>

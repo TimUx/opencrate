@@ -170,9 +170,9 @@
 
   <div class="section-title">
     {t('nav.playlists')}
-    <button class="add" title={t('tree.newPlaylist')} onclick={() => create(null, 'playlist')}
-      >＋</button
-    >
+    <button class="add" title={t('tree.newPlaylist')} onclick={() => create(null, 'playlist')}>
+      ＋
+    </button>
   </div>
 
   <div
@@ -219,12 +219,14 @@
               onclick={(e) => {
                 e.stopPropagation();
                 collapsed[n.id] = !collapsed[n.id];
-              }}>▸</button
+              }}
             >
+              ▸
+            </button>
           {:else}
-            <span class="kind" class:smart={n.smart} title={n.smart ? t('smart.title') : undefined}
-              >{icon(n)}</span
-            >
+            <span class="kind" class:smart={n.smart} title={n.smart ? t('smart.title') : undefined}>
+              {icon(n)}
+            </span>
           {/if}
           {#if renaming === n.id}
             <!-- svelte-ignore a11y_autofocus -->
