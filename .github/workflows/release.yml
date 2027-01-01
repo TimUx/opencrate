@@ -113,7 +113,7 @@ jobs:
         run: npm install --global "@tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}"
       - name: Build and upload
         # tauri-action v1.0.0
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
