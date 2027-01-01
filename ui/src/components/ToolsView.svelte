@@ -21,9 +21,9 @@
   <h1>{t('tools.title')}</h1>
   <div class="seg tabs">
     {#each TABS as tab (tab.id)}
-      <button class:on={app.toolsTab === tab.id} onclick={() => (app.toolsTab = tab.id)}
-        >{t(tab.label)}</button
-      >
+      <button class:on={app.toolsTab === tab.id} onclick={() => (app.toolsTab = tab.id)}>
+        {t(tab.label)}
+      </button>
     {/each}
   </div>
   {#if app.toolsTab === 'missing'}

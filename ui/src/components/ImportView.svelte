@@ -80,9 +80,9 @@
 
   <div class="formats">
     {#each FORMATS as f (f.id)}
-      <button class="card" class:on={format === f.id} onclick={() => choose(f.id)}
-        >{label(f)}</button
-      >
+      <button class="card" class:on={format === f.id} onclick={() => choose(f.id)}>
+        {label(f)}
+      </button>
     {/each}
   </div>
   <p class="hint">{t(current.hint)}</p>
@@ -113,8 +113,10 @@
               onclick={() => {
                 lists = l;
                 preview = null;
-              }}>{t(`import.lists.${l}`)}</button
+              }}
             >
+              {t(`import.lists.${l}`)}
+            </button>
           {/each}
         </div>
       </div>
@@ -127,9 +129,9 @@
   {#if isFolder}<p class="hint">{t('import.lists.hint')}</p>{/if}
 
   <div class="actions">
-    <button class="primary" disabled={!path || working} onclick={analyse}
-      >{t(isFolder ? 'import.preview.folder' : 'import.preview')}</button
-    >
+    <button class="primary" disabled={!path || working} onclick={analyse}>
+      {t(isFolder ? 'import.preview.folder' : 'import.preview')}
+    </button>
     {#if preview}
       <button class="primary" disabled={working} onclick={apply}>{t('import.apply')}</button>
     {/if}
@@ -139,35 +141,35 @@
   {#if preview}
     {@const s = preview.summary}
     <div class="summary">
-      <strong
-        >{t('import.found', {
+      <strong>
+        {t('import.found', {
           tracks: s.tracks,
           lists: s.playlists + s.crates,
           cues: s.hot_cues,
-        })}</strong
-      >
-      <span
-        >{t('import.details', {
+        })}
+      </strong>
+      <span>
+        {t('import.details', {
           cues: s.cues,
           grids: s.beatgrids,
           missing: s.missing_files,
           folders: s.folders,
-        })}</span
-      >
+        })}
+      </span>
     </div>
     <Warnings warnings={preview.warnings} />
   {/if}
   {#if report}
     <div class="summary ok">
       <strong>✓ {t('import.done')}</strong>
-      <span
-        >{t('import.report', {
+      <span>
+        {t('import.report', {
           added: report.tracks_added,
           updated: report.tracks_updated,
           created: report.nodes_created,
           nodesUpdated: report.nodes_updated,
-        })}</span
-      >
+        })}
+      </span>
     </div>
     {#if isFolder && report.tracks_added > 0}
       <div class="actions">

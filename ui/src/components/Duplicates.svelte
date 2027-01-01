@@ -43,9 +43,9 @@
   <button disabled={searching} onclick={find}>{t('dup.find')}</button>
   {#if searching}<span class="spinner"></span>{/if}
   {#if groups?.length}
-    <button class="primary" disabled={selected.size === 0} onclick={merge}
-      >{t('dup.merge', { n: selected.size })}</button
-    >
+    <button class="primary" disabled={selected.size === 0} onclick={merge}>
+      {t('dup.merge', { n: selected.size })}
+    </button>
     <span class="dim">{t('dup.found', { n: groups.length })}</span>
   {/if}
 </div>

@@ -54,8 +54,10 @@
         onclick={() => {
           onclose();
           item.action();
-        }}>{item.label}</button
+        }}
       >
+        {item.label}
+      </button>
     {/if}
   {/each}
 </div>

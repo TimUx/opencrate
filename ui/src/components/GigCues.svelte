@@ -70,24 +70,24 @@
 
 {#if report}
   <div class="result-head">
-    <strong
-      >{t('gig.summary', {
+    <strong>
+      {t('gig.summary', {
         sources: report.sources.map((s) => t(`gig.source.${s}`)).join(' + '),
         tracks: report.stick_tracks,
         matched: report.matched,
-      })}</strong
-    >
+      })}
+    </strong>
   </div>
   {#if report.tracks.length === 0}
     <p class="dim">{t('gig.nothing')}</p>
   {:else}
     <div class="actions">
-      <button class="primary" disabled={selected.size === 0} onclick={apply}
-        >{t('gig.apply', { n: newCues, tracks: selected.size })}</button
-      >
-      <button onclick={() => report!.tracks.forEach((x) => selected.add(x.track_id))}
-        >{t('tags.selectAll')}</button
-      >
+      <button class="primary" disabled={selected.size === 0} onclick={apply}>
+        {t('gig.apply', { n: newCues, tracks: selected.size })}
+      </button>
+      <button onclick={() => report!.tracks.forEach((x) => selected.add(x.track_id))}>
+        {t('tags.selectAll')}
+      </button>
       <button onclick={() => selected.clear()}>{t('tags.selectNone')}</button>
     </div>
     <ul class="gig">

@@ -70,12 +70,12 @@
   <div class="field">
     <span>{t('analyze.which')}</span>
     <div class="seg">
-      <button class:on={scope === 'new'} onclick={() => (scope = 'new')}
-        >{t('analyze.scopeNew')}</button
-      >
-      <button class:on={scope === 'all'} onclick={() => (scope = 'all')}
-        >{t('analyze.scopeAll')}</button
-      >
+      <button class:on={scope === 'new'} onclick={() => (scope = 'new')}>
+        {t('analyze.scopeNew')}
+      </button>
+      <button class:on={scope === 'all'} onclick={() => (scope = 'all')}>
+        {t('analyze.scopeAll')}
+      </button>
       <button
         class:on={scope === 'list'}
         disabled={app.selectedNode === null}
@@ -84,22 +84,22 @@
         {app.currentNode?.name ?? t('analyze.scopeList')}
       </button>
       {#if queue.length}
-        <button class:on={scope === 'queue'} onclick={() => (scope = 'queue')}
-          >{t('analyze.scopeQueue', { n: queue.length })}</button
-        >
+        <button class:on={scope === 'queue'} onclick={() => (scope = 'queue')}>
+          {t('analyze.scopeQueue', { n: queue.length })}
+        </button>
       {/if}
     </div>
   </div>
-  <label class="check"
-    ><input type="checkbox" bind:checked={overwrite} />{t('analyze.overwrite')}</label
-  >
-  <label class="check"
-    ><input
+  <label class="check">
+    <input type="checkbox" bind:checked={overwrite} />{t('analyze.overwrite')}
+  </label>
+  <label class="check">
+    <input
       type="checkbox"
       bind:checked={app.settings.autoCuesAfterAnalysis}
       onchange={() => app.saveSettings()}
-    />{t('analyze.autoCues')}</label
-  >
+    />{t('analyze.autoCues')}
+  </label>
   <p class="note">
     {t('analyze.settingsNote', {
       min: app.settings.bpmMin,
@@ -124,15 +124,15 @@
   {#if report}
     <div class="summary ok">
       <strong>{report.cancelled ? t('analyze.cancelled') : `✓ ${t('analyze.done')}`}</strong>
-      <span
-        >{t('analyze.report', {
+      <span>
+        {t('analyze.report', {
           n: report.analyzed,
           bpm: report.bpm_set,
           key: report.key_set,
           locked: report.skipped_locked,
           failed: report.failed.length,
-        })}</span
-      >
+        })}
+      </span>
     </div>
   {/if}
   {#if errors.length}

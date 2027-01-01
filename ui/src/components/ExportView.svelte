@@ -224,18 +224,20 @@
     <span class="dim">{t('export.profiles')}</span>
     {#each app.settings.exportProfiles as p (p.name)}
       <span class="profile" class:on={activeProfile === p.name}>
-        <button class="name" title={t('export.profileLoad')} onclick={() => loadProfile(p)}
-          >{p.name}</button
-        >
+        <button class="name" title={t('export.profileLoad')} onclick={() => loadProfile(p)}>
+          {p.name}
+        </button>
         <button
           class="icon"
           title={t('export.profileRun')}
           disabled={running || !p.outDir}
-          onclick={() => runProfile(p)}>▶</button
+          onclick={() => runProfile(p)}
         >
-        <button class="icon" title={t('export.profileDelete')} onclick={() => deleteProfile(p)}
-          >✕</button
-        >
+          ▶
+        </button>
+        <button class="icon" title={t('export.profileDelete')} onclick={() => deleteProfile(p)}>
+          ✕
+        </button>
       </span>
     {:else}
       <span class="dim">{t('export.profilesNone')}</span>
@@ -246,16 +248,17 @@
         placeholder={t('export.profileName')}
         onkeydown={(e) => e.key === 'Enter' && saveProfile()}
       />
-      <button disabled={!profileName.trim()} onclick={saveProfile}>{t('export.profileSave')}</button
-      >
+      <button disabled={!profileName.trim()} onclick={saveProfile}>
+        {t('export.profileSave')}
+      </button>
     </span>
   </div>
 
   <div class="formats">
     {#each FORMATS as f (f.id)}
-      <button class="card" class:on={format === f.id} onclick={() => (format = f.id)}
-        >{f.label}</button
-      >
+      <button class="card" class:on={format === f.id} onclick={() => (format = f.id)}>
+        {f.label}
+      </button>
     {/each}
   </div>
 
@@ -318,13 +321,13 @@
           </div>
         </div>
         <label class="field">
-          <span
-            >{targetOs === 'windows'
+          <span>
+            {targetOs === 'windows'
               ? t('export.driveLetter')
               : targetOs === 'mac_os'
                 ? t('export.volumeName')
-                : t('export.mountPoint')}</span
-          >
+                : t('export.mountPoint')}
+          </span>
           <input
             bind:value={volume}
             placeholder={targetOs === 'windows'
@@ -349,17 +352,17 @@
         </label>
       {/if}
       {#if format === 'serato' && !copy}
-        <label class="check"
-          ><input type="checkbox" bind:checked={tagOriginals} />{t('export.seratoOriginals')}</label
-        >
+        <label class="check">
+          <input type="checkbox" bind:checked={tagOriginals} />{t('export.seratoOriginals')}
+        </label>
         {#if tagOriginals}<p class="note warn">{t('export.seratoOriginalsWarn')}</p>{/if}
       {/if}
       {#if format === 'traktor' || format === 'serato' || format === 'engine_dj'}
-        <label class="check"
-          ><input type="checkbox" bind:checked={analysisLock} />{format !== 'traktor'
+        <label class="check">
+          <input type="checkbox" bind:checked={analysisLock} />{format !== 'traktor'
             ? t('export.gridLock')
-            : t('export.analysisLock')}</label
-        >
+            : t('export.analysisLock')}
+        </label>
       {/if}
       <label class="field">
         <span>{t('export.mp3Offset')}</span>
@@ -371,16 +374,16 @@
   {#if preview}
     {@const s = preview.summary}
     <div class="summary">
-      <strong
-        >{t('export.summary', { tracks: s.tracks, lists: s.playlists, cues: s.hot_cues })}</strong
-      >
-      {#if copy}<span
-          >{t('export.copySummary', {
+      <strong>
+        {t('export.summary', { tracks: s.tracks, lists: s.playlists, cues: s.hot_cues })}
+      </strong>
+      {#if copy}<span>
+          {t('export.copySummary', {
             n: s.files_to_copy,
             size: formatBytes(s.bytes_to_copy),
             upToDate: s.files_up_to_date,
-          })}</span
-        >{/if}
+          })}
+        </span>{/if}
       <span class="dim">{t('export.writes')}: {preview.outputs.join(', ')}</span>
     </div>
     <Warnings warnings={preview.warnings} />
@@ -392,8 +395,10 @@
     <button
       class="primary"
       disabled={!preview || running || preview.summary.tracks === 0}
-      onclick={run}>{t('export.run')}</button
+      onclick={run}
     >
+      {t('export.run')}
+    </button>
     {#if running}
       <button onclick={() => api.cancelJob()}>{t('common.cancel')}</button>
     {/if}
@@ -410,13 +415,13 @@
   {#if report}
     <div class="summary ok">
       <strong>{report.cancelled ? t('export.cancelled') : `✓ ${t('export.done')}`}</strong>
-      {#if copy}<span
-          >{t('export.copied', {
+      {#if copy}<span>
+          {t('export.copied', {
             n: report.files_copied,
             size: formatBytes(report.bytes_copied),
             upToDate: report.files_up_to_date,
-          })}</span
-        >{/if}
+          })}
+        </span>{/if}
       {#each report.files_written as f (f)}<span class="dim">{f}</span>{/each}
     </div>
     <Warnings warnings={report.warnings} />

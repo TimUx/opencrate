@@ -214,9 +214,9 @@
       <div class="facts">
         <span class="bpm">{formatBpm(gridBpm)} <small>BPM</small></span>
         {#if track.key !== null}
-          <span class="key" style:background={keyColor(track.key)}
-            >{formatKey(track.key, app.settings.keyNotation)}</span
-          >
+          <span class="key" style:background={keyColor(track.key)}>
+            {formatKey(track.key, app.settings.keyNotation)}
+          </span>
         {/if}
       </div>
     </div>
@@ -256,9 +256,9 @@
             {#each [1, 2, 4, 8, 16, 32] as b (b)}<option value={b}>{b}</option>{/each}
           </select>
           <button onclick={addLoop} disabled={!gridBpm}>{t('panel.addLoop')}</button>
-          <label class="check"
-            ><input type="checkbox" bind:checked={quantize} />{t('panel.quantize')}</label
-          >
+          <label class="check">
+            <input type="checkbox" bind:checked={quantize} />{t('panel.quantize')}
+          </label>
         </div>
         <div class="group">
           <button
@@ -280,28 +280,34 @@
           />
           <button disabled={locked || !gridBpm} onclick={() => setBpm(gridBpm! / 2)}>½</button>
           <button disabled={locked || !gridBpm} onclick={() => setBpm(gridBpm! * 2)}>×2</button>
-          <button disabled={locked || !markers.length} onclick={() => shiftGrid(-10)} title="-10 ms"
-            >«</button
+          <button
+            disabled={locked || !markers.length}
+            onclick={() => shiftGrid(-10)}
+            title="-10 ms"
           >
-          <button disabled={locked || !markers.length} onclick={() => shiftGrid(-1)} title="-1 ms"
-            >‹</button
-          >
-          <button disabled={locked || !markers.length} onclick={() => shiftGrid(1)} title="+1 ms"
-            >›</button
-          >
-          <button disabled={locked || !markers.length} onclick={() => shiftGrid(10)} title="+10 ms"
-            >»</button
-          >
+            «
+          </button>
+          <button disabled={locked || !markers.length} onclick={() => shiftGrid(-1)} title="-1 ms">
+            ‹
+          </button>
+          <button disabled={locked || !markers.length} onclick={() => shiftGrid(1)} title="+1 ms">
+            ›
+          </button>
+          <button disabled={locked || !markers.length} onclick={() => shiftGrid(10)} title="+10 ms">
+            »
+          </button>
           <button
             disabled={locked || !gridBpm}
             onclick={downbeatHere}
-            title={t('panel.downbeatHint')}>{t('panel.downbeat')}</button
+            title={t('panel.downbeatHint')}
           >
+            {t('panel.downbeat')}
+          </button>
           <button class="tap" onclick={tap}>TAP {tapBpm ? tapBpm.toFixed(1) : ''}</button>
           {#if tapBpm}
-            <button disabled={locked} onclick={() => setBpm(Math.round(tapBpm! * 10) / 10)}
-              >{t('panel.useTap')}</button
-            >
+            <button disabled={locked} onclick={() => setBpm(Math.round(tapBpm! * 10) / 10)}>
+              {t('panel.useTap')}
+            </button>
           {/if}
         </div>
       </div>
@@ -314,11 +320,13 @@
               style:background={rgbToCss(
                 c.color ?? (c.slot !== null ? PAD_COLORS[c.slot] : null),
                 '#2a2f38',
-              )}>{kindLabel(c)}</span
+              )}
             >
-            <button class="time-btn" onclick={() => player.seek(c.start_sec)}
-              >{formatTime(c.start_sec)}</button
-            >
+              {kindLabel(c)}
+            </span>
+            <button class="time-btn" onclick={() => player.seek(c.start_sec)}>
+              {formatTime(c.start_sec)}
+            </button>
             {#if editingLabel === cues.indexOf(c)}
               <!-- svelte-ignore a11y_autofocus -->
               <input
@@ -354,8 +362,10 @@
             <button
               class="x"
               onclick={() => save(cues.filter((x) => x !== c))}
-              aria-label={t('panel.delete')}>✕</button
+              aria-label={t('panel.delete')}
             >
+              ✕
+            </button>
           </div>
         {:else}
           <p class="dim">{t('panel.noCues')}</p>

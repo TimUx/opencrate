@@ -83,8 +83,10 @@
   <button
     class="primary"
     disabled={running || !folder || missingTracks.length === 0}
-    onclick={search}>{t('missing.search')}</button
+    onclick={search}
   >
+    {t('missing.search')}
+  </button>
   {#if running}<button onclick={() => api.cancelJob()}>{t('common.cancel')}</button>{/if}
 </div>
 {#if running && progress}
@@ -103,9 +105,9 @@
   </div>
   {#if found.length}
     <div class="actions">
-      <button class="primary" disabled={accepted.size === 0} onclick={apply}
-        >{t('missing.apply', { n: accepted.size })}</button
-      >
+      <button class="primary" disabled={accepted.size === 0} onclick={apply}>
+        {t('missing.apply', { n: accepted.size })}
+      </button>
     </div>
     <ul class="moves">
       {#each found as r (r.track_id)}
@@ -119,15 +121,16 @@
                 e.currentTarget.checked ? accepted.add(r.track_id) : accepted.delete(r.track_id)}
             />
             <strong>{tr ? `${tr.artist || '–'} – ${tr.title}` : r.old_path}</strong>
-            <span class="badge" class:weak={r.reason === 'size' || r.reason === 'tags'}
-              >{t(`missing.reason.${r.reason}`)}</span
-            >
+            <span class="badge" class:weak={r.reason === 'size' || r.reason === 'tags'}>
+              {t(`missing.reason.${r.reason}`)}
+            </span>
           </label>
           <div class="path old">{r.old_path}</div>
           {#if r.alternatives.length}
             <select bind:value={chosen[r.track_id]}>
-              {#each [r.new_path, ...r.alternatives] as p (p)}<option value={p}>→ {p}</option
-                >{/each}
+              {#each [r.new_path, ...r.alternatives] as p (p)}<option value={p}>
+                  → {p}
+                </option>{/each}
             </select>
           {:else}
             <div class="path new">→ {r.new_path}</div>

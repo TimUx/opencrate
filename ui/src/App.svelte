@@ -121,21 +121,23 @@
 
   <footer class="statusbar">
     {#if app.stats}
-      <span
-        >{t('status.stats', {
+      <span>
+        {t('status.stats', {
           tracks: app.stats.tracks,
           analyzed: app.stats.analyzed,
           cues: app.stats.hot_cues,
           lists: app.stats.playlists + app.stats.crates,
-        })}</span
-      >
+        })}
+      </span>
       {#if app.stats.missing}<button
           class="warn unstyled"
           onclick={() => {
             app.toolsTab = 'missing';
             app.view = 'tools';
-          }}>⚠ {t('status.missingCount', { n: app.stats.missing })}</button
-        >{/if}
+          }}
+        >
+          ⚠ {t('status.missingCount', { n: app.stats.missing })}
+        </button>{/if}
     {/if}
     <span class="undo">
       <button
@@ -144,23 +146,27 @@
         title={app.history.undo
           ? t('undo.undoHint', { action: t(`undo.${app.history.undo}` as 'undo.update_track') })
           : t('undo.undo')}
-        aria-label={t('undo.undo')}>↶</button
+        aria-label={t('undo.undo')}
       >
+        ↶
+      </button>
       <button
         disabled={!app.history.redo}
         onclick={() => app.undo(true)}
         title={app.history.redo
           ? t('undo.redoHint', { action: t(`undo.${app.history.redo}` as 'undo.update_track') })
           : t('undo.redo')}
-        aria-label={t('undo.redo')}>↷</button
+        aria-label={t('undo.redo')}
       >
+        ↷
+      </button>
     </span>
     <span class="spacer"></span>
     {#if api.demo}<span>{t('status.browser')}</span>{/if}
     {#if device}<span title={device.driver}>{t('status.compute')}: {device.name}</span>{/if}
-    <button class="metabtn" class:on={app.metaOpen} onclick={() => (app.metaOpen = !app.metaOpen)}
-      >{t('meta.title')}</button
-    >
+    <button class="metabtn" class:on={app.metaOpen} onclick={() => (app.metaOpen = !app.metaOpen)}>
+      {t('meta.title')}
+    </button>
   </footer>
 </div>
 
