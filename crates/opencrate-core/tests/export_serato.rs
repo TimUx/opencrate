@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-use lofty::config::ParseOptions;
+use lofty::config::{ParseOptions, ParsingMode};
 use lofty::file::AudioFile;
 use lofty::flac::FlacFile;
 use lofty::id3::v2::{Frame, FrameFlags, GeneralEncapsulatedObject};
@@ -164,7 +164,12 @@ fn geobs(path: &Path) -> Vec<(String, Vec<u8>)> {
         .into_iter()
         .filter_map(|fr| match fr {
             Frame::Binary(b) if fr.id_str() == "GEOB" => {
-                let g = GeneralEncapsulatedObject::parse(&b.data, FrameFlags::default()).unwrap();
+                let g = GeneralEncapsulatedObject::parse(
+                    &b.data,
+                    ParsingMode::default(),
+                    FrameFlags::default(),
+                )
+                .unwrap();
                 Some((g.descriptor.unwrap_or_default(), g.data))
             }
             _ => None,

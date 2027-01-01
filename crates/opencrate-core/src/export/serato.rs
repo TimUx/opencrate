@@ -18,7 +18,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use lofty::config::{ParseOptions, WriteOptions};
+use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
 use lofty::file::AudioFile;
 use lofty::flac::FlacFile;
 use lofty::id3::v2::{BinaryFrame, Frame, FrameFlags, FrameId, GeneralEncapsulatedObject};
@@ -798,7 +798,7 @@ fn is_serato_geob(f: &Frame<'_>) -> bool {
     let Frame::Binary(b) = f else {
         return false;
     };
-    GeneralEncapsulatedObject::parse(&b.data, FrameFlags::default())
+    GeneralEncapsulatedObject::parse(&b.data, ParsingMode::default(), FrameFlags::default())
         .ok()
         .and_then(|g| g.descriptor)
         .is_some_and(|d| GEOB_NAMES.contains(&d.as_str()))

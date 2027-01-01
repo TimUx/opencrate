@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Helpers shared by the importers and exporters.
 
+use std::io::Read;
+
 use serde::Serialize;
+
+use crate::Result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -36,6 +40,15 @@ impl Warning {
             detail: detail.into(),
         }
     }
+}
+
+/// Reads everything as text; invalid UTF-8 becomes U+FFFD. The XML reader rejects such input, and
+/// one broken tag must not stop the import of a whole collection.
+pub(crate) fn read_utf8_lossy(mut input: impl Read) -> Result<String> {
+    let mut bytes = Vec::new();
+    input.read_to_end(&mut bytes)?;
+    Ok(String::from_utf8(bytes)
+        .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
 }
 
 /// Leading 4-digit year of strings like `1987`, `1987-05-01`, `1987/5/1`.
