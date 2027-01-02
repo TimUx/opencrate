@@ -34,6 +34,11 @@ updates:
     groups:
       ui:
         update-types: [minor, patch]
+    ignore:
+      # Stays on 6 until typescript-eslint works without it. The type check uses TypeScript 7,
+      # installed next to it as @typescript/native.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
