@@ -2,23 +2,16 @@ Free DJ library manager: import from Mixxx, Traktor, Rekordbox XML and M3U, mana
 
 > **Early release (0.x).** The export formats are covered by tests, but most have not yet been checked on real players or in the target programs. Please report problems as [issues](https://github.com/TimUx/opencrate/issues).
 
-## New in 0.3.0
+## New in 0.3.1
 
-**Preparing a set**
-- **Smart playlists** – rules (genre, BPM, key, rating, year, length, date added, colour, energy, other lists, analysed) with live count, sort order and limit. They update themselves and export like normal playlists.
-- **Energy 1–10** per track, estimated from the analysis (a rule of thumb – adjust it by hand). Column, editors, smart rules; CLI `opencrate energy`.
-- **Set planner** – *Next track* suggests what fits after the loaded track by key (Camelot), tempo and the energy direction you want (↗ ↔ ↘). CLI `opencrate next`.
-- **Auto cues** at intro, drops, breakdowns and outro.
+A maintenance release: no new features, and the library format is the same as in 0.3.0.
 
-**Library tools**
-- **Complete tags online** from MusicBrainz and AcoustID (enter your own free AcoustID key in the settings), **covers** from the Cover Art Archive.
-- **Duplicates** – find and merge; **relocate** missing files; **quality check** for transcodes, clipping and broken files.
-- **Edit several tracks at once**, **watch folders** for new music, **export profiles**.
-- **Write tags into the audio files** – only on request, never automatically.
-- **Automatic backups** of the library with restore.
-- **Gig cues** – take cues and loops you set on the player back from a played rekordbox USB stick or Engine DJ drive.
+- **Updated building blocks** – GPU analysis (wgpu 31), library database (SQLite), reading of audio tags and XML files, and the user interface tooling.
+- **GPU analysis** – a job the graphics driver rejects or never finishes is now reported as an error, with a limit of 60 seconds.
 
-The database is upgraded automatically on first start (a backup is made first).
+> **Not tested on real hardware:** GPU analysis through DirectX 12 (Windows) and Metal (macOS) has only been built with wgpu 31, not run on a graphics card. Linux (Vulkan) was checked on an NVIDIA card. If you see problems, please open an [issue](https://github.com/TimUx/opencrate/issues).
+
+Coming from 0.2 or older? See what is [new in 0.3.0](https://github.com/TimUx/opencrate/releases/tag/v0.3.0). The database is upgraded automatically on first start (a backup is made first).
 
 ## Downloads
 
