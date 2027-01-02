@@ -5,9 +5,9 @@ members = ["crates/opencrate-core", "crates/opencrate-cli", "src-tauri"]
 default-members = ["crates/opencrate-core", "crates/opencrate-cli"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.87"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/TimUx/opencrate"
 authors = ["OpenCrate contributors"]
@@ -44,7 +44,7 @@ rayon = "1"
 rusty-chromaprint = "0.3"
 # HTTP client for AcoustID / MusicBrainz lookups (rustls). MIT OR Apache-2.0.
 ureq = { version = "~3.6.0", default-features = false, features = ["rustls", "gzip"] }
-wgpu = { version = "25", default-features = false, features = ["vulkan", "metal", "dx12", "wgsl"] }
+wgpu = { version = "31", default-features = false, features = ["std", "vulkan", "metal", "dx12", "wgsl"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

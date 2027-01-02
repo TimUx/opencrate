@@ -49,12 +49,34 @@ pub mod gpu {
     use super::DeviceInfo;
 
     pub(crate) fn instance() -> wgpu::Instance {
-        wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::PRIMARY,
             // No validation layers by default (WGPU_VALIDATION=1 etc. still work via env).
             flags: wgpu::InstanceFlags::empty().with_env(),
-            ..Default::default()
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
         })
+    }
+
+    /// Submits `encoder` and returns its index. wgpu reports a failed submission as `None`;
+    /// that has to become an error, or the readback buffer would be read without a result in it.
+    pub(crate) fn submit(
+        queue: &wgpu::Queue,
+        encoder: wgpu::CommandEncoder,
+    ) -> Result<wgpu::SubmissionIndex, String> {
+        queue
+            .submit([encoder.finish()])
+            .ok_or_else(|| "GPU submission failed".to_string())
+    }
+
+    /// Waits for a submission. The timeout lets a hung GPU end in an error instead of blocking.
+    pub(crate) fn wait(device: &wgpu::Device, index: wgpu::SubmissionIndex) -> Result<(), String> {
+        device
+            .poll(wgpu::PollType::Wait {
+                submission_index: Some(index),
+                timeout: Some(std::time::Duration::from_secs(60)),
+            })
+            .map(|_| ())
+            .map_err(|e| format!("GPU poll failed: {e}"))
     }
 
     fn rank(t: wgpu::DeviceType) -> u8 {
@@ -69,11 +91,9 @@ pub mod gpu {
 
     /// Hardware adapters, discrete GPUs first.
     pub fn adapters() -> Vec<DeviceInfo> {
-        let mut infos: Vec<wgpu::AdapterInfo> = instance()
-            .enumerate_adapters(wgpu::Backends::PRIMARY)
-            .into_iter()
-            .map(|a| a.get_info())
-            .collect();
+        let adapters = pollster::block_on(instance().enumerate_adapters(wgpu::Backends::PRIMARY));
+        let mut infos: Vec<wgpu::AdapterInfo> =
+            adapters.into_iter().map(|a| a.get_info()).collect();
         infos.sort_by_key(|i| rank(i.device_type));
         // The same GPU can show up twice when several ICD manifests point at one driver.
         let mut seen = std::collections::HashSet::new();
@@ -110,6 +130,7 @@ pub mod gpu {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 force_fallback_adapter: false,
                 compatible_surface: None,
+                apply_limit_buckets: false,
             })
             .await
             .map_err(|e| format!("no GPU adapter: {e}"))?;
@@ -168,20 +189,20 @@ pub mod gpu {
             pass.dispatch_workgroups(1024 / 64, 1, 1);
         }
         encoder.copy_buffer_to_buffer(&storage, 0, &readback, 0, bytes);
-        queue.submit([encoder.finish()]);
+        let index = submit(&queue, encoder)?;
 
         let slice = readback.slice(..);
         let (tx, rx) = std::sync::mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        device
-            .poll(wgpu::PollType::Wait)
-            .map_err(|e| format!("poll failed: {e}"))?;
+        wait(&device, index)?;
         rx.recv()
             .map_err(|e| e.to_string())?
             .map_err(|e| format!("map failed: {e}"))?;
-        let data = slice.get_mapped_range();
+        let data = slice
+            .get_mapped_range()
+            .map_err(|e| format!("map failed: {e}"))?;
         let ok = data
             .chunks_exact(4)
             .enumerate()
